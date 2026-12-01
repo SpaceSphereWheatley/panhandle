@@ -4,6 +4,7 @@ import { ItemIcon } from "./ItemIcon.jsx";
 import { cardComponent } from "../design-system/index.js";
 import { cap, parseSqliteDatetime, haptic } from "../lib/shoppingUtils.js";
 import { useLongPress } from "../hooks/useLongPress.js";
+import { useQtyScrub } from "../hooks/useQtyScrub.js";
 import { useMotionConfig } from "../hooks/useMotionConfig.js";
 import { useDesignIntensity } from "../hooks/useDesignIntensity.js";
 import { useIsDesktop } from "../hooks/useIsDesktop.js";
@@ -44,7 +45,7 @@ const STAR_PATH = "M12 2.5l2.9 6.2 6.6.8-4.9 4.5 1.3 6.6-5.9-3.3-5.9 3.3 1.3-6.6
 // (see itemIcons.js), so that backdrop must always stay dark/saturated
 // rather than following `clusterOn`'s per-theme flip — see clusters.css's
 // --cluster-*-badge tokens.
-export function ItemCard({ item, resolving, evicting, onToggle, onToggleImportant, onEdit, onResolved, onEvicted, clusterOn, clusterBg, clusterBadge, viewMode = "list", index = 0, staleItemDays }) {
+export function ItemCard({ item, resolving, evicting, onToggle, onToggleImportant, onSetQty, onEdit, onResolved, onEvicted, clusterOn, clusterBg, clusterBadge, viewMode = "list", index = 0, staleItemDays }) {
   const isGrid = viewMode === "grid";
   const { lang } = useLanguage();
   const t = useTranslation();
@@ -60,6 +61,24 @@ export function ItemCard({ item, resolving, evicting, onToggle, onToggleImportan
   const { shouldAnimate, transition } = useMotionConfig();
   const intensity = useDesignIntensity();
   const isDesktop = useIsDesktop();
+  // Hold-then-swipe to change quantity (see useQtyScrub). Touch affordance like
+  // the important-swipe: off on desktop, and only for rows the caller passes
+  // `onSetQty` to (unbought rows — "Recently bought" doesn't).
+  const { scrub, scrubbedRef, handlers: scrubHandlers } = useQtyScrub({
+    enabled: !!onSetQty && !item.bought && !isDesktop,
+    qty: item.qty || 1,
+    onChange: (q) => onSetQty(item.id, q),
+  });
+  // Both hooks listen on the same pointer events; run both rather than let the
+  // later spread clobber the earlier one.
+  const gestureHandlers = {};
+  for (const key of new Set([...Object.keys(longPress), ...Object.keys(scrubHandlers)])) {
+    gestureHandlers[key] = (e) => {
+      longPress[key]?.(e);
+      scrubHandlers[key]?.(e);
+    };
+  }
+  const shownQty = scrub ? scrub.qty : item.qty;
   const CardComponent = cardComponent(shouldAnimate);
   const ContentWrapper = shouldAnimate ? MotionDiv : "div";
 
@@ -94,7 +113,9 @@ export function ItemCard({ item, resolving, evicting, onToggle, onToggleImportan
       // any) still sees it as suppressed.
       setTimeout(() => { swipeSuppressRef.current = false; }, 0);
     }
-    const committed = info.offset.x > swipeCommitPx || info.velocity.x > SWIPE_VELOCITY;
+    // A hold-then-swipe quantity scrub is vertical; any sideways drift during
+    // it must not also count as the important swipe.
+    const committed = !scrubbedRef.current && (info.offset.x > swipeCommitPx || info.velocity.x > SWIPE_VELOCITY);
     if (committed) {
       haptic();
       onToggleImportant(item.id);
@@ -319,7 +340,7 @@ export function ItemCard({ item, resolving, evicting, onToggle, onToggleImportan
             minHeight: 16,
           }}
         >
-          {item.qty > 1 ? (
+          {shownQty > 1 && !scrub ? (
             <span
               style={{
                 fontFamily: "var(--font-sans)",
@@ -329,7 +350,7 @@ export function ItemCard({ item, resolving, evicting, onToggle, onToggleImportan
                 flexShrink: 0,
               }}
             >
-              {isGrid ? "x" : "×"}{item.qty}
+              {isGrid ? "x" : "×"}{shownQty}
             </span>
           ) : null}
           {item.notes ? (
@@ -366,7 +387,7 @@ export function ItemCard({ item, resolving, evicting, onToggle, onToggleImportan
           onToggle(item.id);
         }
       }}
-      {...longPress}
+      {...gestureHandlers}
       {...motionProps}
       style={{
         position: "relative",
@@ -378,8 +399,37 @@ export function ItemCard({ item, resolving, evicting, onToggle, onToggleImportan
         userSelect: "none",
         ...(isGrid ? { padding: "16px 10px" } : null),
         ...(resolving || evicting ? { pointerEvents: "none" } : null),
+        ...(scrub ? { boxShadow: "0 0 0 2px var(--accent-primary)", userSelect: "none", WebkitTouchCallout: "none" } : null),
       }}
     >
+      {scrub ? (
+        // Live quantity bubble while a hold-then-swipe is in progress. Purely
+        // visual (aria-hidden, pointer-events none) — the keyboard/screen-reader
+        // route to the same change is the item editor.
+        <div
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            zIndex: 2,
+            top: isGrid ? 6 : "50%",
+            right: isGrid ? 6 : 12,
+            transform: isGrid ? undefined : "translateY(-50%)",
+            display: "flex",
+            alignItems: "center",
+            gap: 4,
+            padding: "4px 12px",
+            borderRadius: "var(--radius-pill)",
+            background: "var(--accent-primary)",
+            color: "var(--text-on-accent)",
+            fontFamily: "var(--font-sans)",
+            fontSize: isGrid ? "var(--text-sm)" : "var(--text-lg)",
+            fontWeight: "var(--weight-display-max)",
+            pointerEvents: "none",
+          }}
+        >
+          <span style={{ fontSize: "0.6em", opacity: 0.8 }}>▲▼</span>×{scrub.qty}
+        </div>
+      ) : null}
       {shouldAnimate && onToggleImportant ? (
         // Swipe-right reveal — a full-bleed backdrop (its `inset:0` fills
         // CardComponent's padding box regardless of CardComponent's own

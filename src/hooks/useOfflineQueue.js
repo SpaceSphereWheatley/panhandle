@@ -3,7 +3,7 @@ import { enqueue, newTempId } from "../lib/writeQueue.js";
 import { useAuth } from "../context/AuthContext.jsx";
 
 // Wraps the offline write-queue call sites shared across ShoppingListTab's
-// mutation functions (addItem/addSuggestedItem, toggleItem, toggleImportant).
+// mutation functions (addItem/addSuggestedItem, toggleItem, toggleImportant, setItemQty).
 // Deliberately thin: the actual replay/flush logic lives in
 // src/lib/writeQueue.js (already unit-tested there) and in useShoppingList's
 // loadList; this hook only owns the "queue this op and drop/mirror the
@@ -54,5 +54,10 @@ export function useOfflineQueue(setItems, refreshPendingWrites) {
     refreshPendingWrites();
   }
 
-  return { queueOfflineAdd, enqueueToggle, enqueueImportant };
+  function enqueueQty(id, qty) {
+    enqueue({ kind: "qty", targetId: id, qty });
+    refreshPendingWrites();
+  }
+
+  return { queueOfflineAdd, enqueueToggle, enqueueImportant, enqueueQty };
 }

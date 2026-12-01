@@ -7,9 +7,9 @@
 // module persists those mutations to localStorage and replays them, in order,
 // once the device is back online, so nothing dropped.
 //
-// Scope: the three shopping-list writes that happen while actually shopping —
-// add (POST /list), toggle-bought (POST /list/:id/toggle), and mark-important
-// (PATCH /list/:id). Edit/delete-from-catalogue stay online-only (they show a
+// Scope: the shopping-list writes that happen while actually shopping — add
+// (POST /list), toggle-bought (POST /list/:id/toggle), mark-important and the
+// hold-then-swipe quantity change (both PATCH /list/:id). Edit/delete-from-catalogue stay online-only (they show a
 // toast on failure) — reconciling a rename/delete against concurrent edits is
 // a thornier case than the "add / toggle" path #113 names, and not the
 // mid-shop scenario.
@@ -64,6 +64,7 @@ export function clearQueue() {
 //   { kind: "add", tempId, body }                — POST /list
 //   { kind: "toggle", targetId }                 — POST /list/:id/toggle
 //   { kind: "important", targetId, important }   — PATCH /list/:id
+//   { kind: "qty", targetId, qty }               — PATCH /list/:id (absolute qty)
 // `targetId` may be a real numeric id or the tempId of an earlier queued add.
 export function enqueue(op) {
   const full = { opId: uid(), ...op };
@@ -94,6 +95,8 @@ async function replayOp(op, apiFn, tempMap) {
     await apiFn(`/list/${id}/toggle`, { method: "POST" });
   } else if (op.kind === "important") {
     await apiFn(`/list/${id}`, { method: "PATCH", body: JSON.stringify({ important: op.important }) });
+  } else if (op.kind === "qty") {
+    await apiFn(`/list/${id}`, { method: "PATCH", body: JSON.stringify({ qty: op.qty }) });
   }
 }
 

@@ -190,7 +190,7 @@ export function ShoppingListTab({ onSyncTick, onOffline, active }) {
     loadCatalogue,
     loadList,
   } = useShoppingList({ active, onSyncTick, onOffline });
-  const { queueOfflineAdd, enqueueToggle, enqueueImportant } = useOfflineQueue(setItems, refreshPendingWrites);
+  const { queueOfflineAdd, enqueueToggle, enqueueImportant, enqueueQty } = useOfflineQueue(setItems, refreshPendingWrites);
   const [viewMode, setViewMode] = useState(() => (localStorage.getItem("ph_view") === "grid" ? "grid" : "list"));
   const [addValue, setAddValue] = useState("");
   const [suggestions, setSuggestions] = useState([]);
@@ -518,6 +518,26 @@ export function ShoppingListTab({ onSyncTick, onOffline, active }) {
         return;
       }
       setItems((prev) => prev.map((x) => (x.id === id ? { ...x, important: wasImportant } : x)));
+      toast(t("shoppingList.toast.updateFailed"), { error: true });
+    }
+  }
+
+  // Hold-then-swipe quantity change (ItemCard's useQtyScrub), saved once on
+  // release. Same optimistic/queue-on-network-error shape as toggleImportant.
+  async function setItemQty(id, qty) {
+    const it = items.find((x) => x.id === id);
+    if (!it || it.qty === qty) return;
+    const prevQty = it.qty;
+    setItems((prev) => prev.map((x) => (x.id === id ? { ...x, qty } : x)));
+    try {
+      await api(`/list/${id}`, { method: "PATCH", body: JSON.stringify({ qty }) });
+      loadList();
+    } catch (e) {
+      if (e.message === "network") {
+        enqueueQty(id, qty);
+        return;
+      }
+      setItems((prev) => prev.map((x) => (x.id === id ? { ...x, qty: prevQty } : x)));
       toast(t("shoppingList.toast.updateFailed"), { error: true });
     }
   }
@@ -1091,10 +1111,10 @@ export function ShoppingListTab({ onSyncTick, onOffline, active }) {
               >
                 {t("shoppingList.section.important")}
               </div>
-              {renderItems(importantDisplayItems, effectiveViewMode, containerStyle, resolvingIds, toggleItem, toggleImportant, setEditingId, renderGeneration, clearResolving, staleItemDays, handleListExitComplete)}
+              {renderItems(importantDisplayItems, effectiveViewMode, containerStyle, resolvingIds, toggleItem, toggleImportant, setEditingId, renderGeneration, clearResolving, staleItemDays, handleListExitComplete, undefined, setItemQty)}
             </div>
           )}
-          {renderItems(displayItems, effectiveViewMode, containerStyle, resolvingIds, toggleItem, toggleImportant, setEditingId, renderGeneration, clearResolving, staleItemDays, handleListExitComplete)}
+          {renderItems(displayItems, effectiveViewMode, containerStyle, resolvingIds, toggleItem, toggleImportant, setEditingId, renderGeneration, clearResolving, staleItemDays, handleListExitComplete, undefined, setItemQty)}
 
           {allBoughtSettled && (
             <div
@@ -1266,7 +1286,7 @@ export function ShoppingListTab({ onSyncTick, onOffline, active }) {
   );
 }
 
-function renderItems(displayItems, viewMode, containerStyle, resolvingIds, onToggle, onToggleImportant, onEdit, renderGeneration, onResolved, staleItemDays, onExitComplete, onEvicted) {
+function renderItems(displayItems, viewMode, containerStyle, resolvingIds, onToggle, onToggleImportant, onEdit, renderGeneration, onResolved, staleItemDays, onExitComplete, onEvicted, onSetQty) {
   return (
     <div key={renderGeneration} style={containerStyle}>
       <AnimatePresence initial={false} mode="popLayout" onExitComplete={onExitComplete}>
@@ -1283,6 +1303,7 @@ function renderItems(displayItems, viewMode, containerStyle, resolvingIds, onTog
               evicting={!!evicting}
               onToggle={onToggle}
               onToggleImportant={onToggleImportant}
+              onSetQty={onSetQty}
               onEdit={onEdit}
               onResolved={onResolved}
               onEvicted={onEvicted}
