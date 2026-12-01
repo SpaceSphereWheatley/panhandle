@@ -81,6 +81,23 @@ describe("flushQueue", () => {
     expect(queueLength()).toBe(0);
   });
 
+  it("replays a quantity change as an absolute PATCH, resolving a temp id", async () => {
+    enqueue({ kind: "add", tempId: "tmp_q", body: { name: "Egg", qty: 1 } });
+    enqueue({ kind: "qty", targetId: "tmp_q", qty: 3 });
+    enqueue({ kind: "qty", targetId: 9, qty: 2 });
+    const calls = [];
+    const api = (path, opts) => {
+      calls.push([path, opts?.method, opts?.body]);
+      return Promise.resolve({ ok: true, id: 61 });
+    };
+    await flushQueue(api);
+    expect(calls).toEqual([
+      ["/list", "POST", JSON.stringify({ name: "Egg", qty: 1 })],
+      ["/list/61", "PATCH", JSON.stringify({ qty: 3 })],
+      ["/list/9", "PATCH", JSON.stringify({ qty: 2 })],
+    ]);
+  });
+
   it("maps a temp id from an add's response onto a later op in the same flush", async () => {
     enqueue({ kind: "add", tempId: "tmp_x", body: { name: "Brød", qty: 2 } });
     enqueue({ kind: "toggle", targetId: "tmp_x" });

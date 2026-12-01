@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.74.0] — 2026-12-01
+
+### Added
+- **You can now change how many of an item you need by holding the item and swiping up or down.** Press and hold an item on your shopping list for a moment until it lights up and a number bubble appears, then swipe up to add one or down to remove one; to change it again, bring your finger back and swipe once more. Quick swipes still scroll the list as normal, holding without moving still opens the item editor, and it works on phones and tablets for items that are not yet bought. (`useQtyScrub` in `src/hooks/useQtyScrub.js` arms after a 250ms still hold, blocks page scroll with a window-level non-passive `touchmove` listener while armed, and steps by exactly one per 28px swipe, re-arming within 10px of where the finger came down; `ItemCard.jsx` composes it with `useLongPress` and suppresses the important-swipe and the trailing click during a scrub; `ShoppingListTab.jsx`'s `setItemQty` saves once on release through `PATCH /list/{id}`, and a new `qty` kind in `src/lib/writeQueue.js` replays it if the phone was offline.)
+
 ## [1.73.0] — 2026-11-27
 
 ### Added
