@@ -54,6 +54,9 @@ export function NotificationsSubpage() {
   const [weeklyReminderEnabled, setWeeklyReminderEnabled] = useState(true);
   const [weeklyReminderTime, setWeeklyReminderTime] = useState("18:00");
   const [weeklyReminderDay, setWeeklyReminderDay] = useState(6); // 0=Mon..6=Sun, defaults to Sunday
+  // Opt-in (off by default, unlike the two reminders): a push when someone else
+  // finishes a shopping trip. Same per-device row as the reminders.
+  const [shoppingFinishNotify, setShoppingFinishNotify] = useState(false);
   const iosNeedsInstall = isIOS() && !isStandalone();
 
   // Load this device's reminder settings once it's subscribed (its endpoint
@@ -67,13 +70,17 @@ export function NotificationsSubpage() {
       setWeeklyReminderEnabled(res.weekly_reminder_enabled);
       setWeeklyReminderTime(res.weekly_reminder_time);
       setWeeklyReminderDay(res.weekly_reminder_day);
+      setShoppingFinishNotify(!!res.shopping_finish_notify);
     });
   }, [endpoint]);
 
-  // Every save sends the full reminder state (the endpoint updates all five
-  // fields at once), not just whichever control changed.
-  async function saveSettings(next) {
+  // Every save sends the full reminder state (the endpoint updates all the
+  // fields at once), not just whichever control changed. `next` overrides the
+  // control that just changed; the shopping opt-in is filled from state when
+  // the caller didn't touch it.
+  async function saveSettings(changes) {
     if (!endpoint) return;
+    const next = { shoppingFinishNotify, ...changes };
     try {
       const res = await api("/push/reminder-settings", {
         method: "POST",
@@ -84,6 +91,7 @@ export function NotificationsSubpage() {
           weekly_reminder_enabled: next.weeklyReminderEnabled,
           weekly_reminder_time: next.weeklyReminderTime,
           weekly_reminder_day: next.weeklyReminderDay,
+          shopping_finish_notify: next.shoppingFinishNotify,
         }),
       });
       if (res.error) toast(apiErrorMessage(res, t), { error: true });
@@ -129,6 +137,11 @@ export function NotificationsSubpage() {
     const day = Number(e.target.value);
     setWeeklyReminderDay(day);
     saveSettings({ mealReminderEnabled, mealReminderTime, weeklyReminderEnabled, weeklyReminderTime, weeklyReminderDay: day });
+  }
+
+  function onToggleShoppingFinish(on) {
+    setShoppingFinishNotify(on);
+    saveSettings({ mealReminderEnabled, mealReminderTime, weeklyReminderEnabled, weeklyReminderTime, weeklyReminderDay, shoppingFinishNotify: on });
   }
 
   const pushDescription = !supported
@@ -206,6 +219,17 @@ export function NotificationsSubpage() {
                 </div>
               </div>
             )}
+          </SubpageSection>
+
+          <SubpageSection
+            label={t("settings.notifications.shopping.label")}
+            description={t("settings.notifications.shopping.description")}
+          >
+            <Switch
+              checked={shoppingFinishNotify}
+              onChange={onToggleShoppingFinish}
+              label={t("settings.notifications.shopping.toggle")}
+            />
           </SubpageSection>
         </>
       )}

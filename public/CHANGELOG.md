@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.75.0] — 2026-12-02
+
+### Added
+- **You can now get a notification when someone else in your household has been shopping.** Turn it on under Settings → Notifications (it is off by default, and each phone chooses for itself). When another member finishes a shopping trip you get one message like "Anna har handlet: 12 varer kjøpt, 3 igjen", sent as soon as they check off the last item or use "mark all bought", or otherwise about half an hour after they stopped checking things off. It never pings you item by item, never tells you about your own trips, and a few stray ticks (fewer than three items) don't count as a trip. (A `shopping_trips` row per list, `migrations/0036_shopping_trip_notifications.sql`, is updated by `recordShoppingActivity` from `POST /list/{id}/toggle` and `POST /list/mark-all-bought`; a trip needs `SHOPPING_TRIP.minItems` = 3 purchases, ends when the list is emptied or after `SHOPPING_TRIP.idleMs` = 30 minutes of quiet, and `finishShoppingTrip` claims it with one conditional `UPDATE` so it can only be sent once. The cron's new `checkShoppingTrips` ends idle trips, so that summary can arrive up to one 15-minute tick after the idle gap. The opt-in is `push_subscriptions.shopping_finish_notify`, read and written through `/push/reminder-settings`, which leaves it alone when an older client omits the field. The notification text is Norwegian, like the other push messages.)
+
 ## [1.74.0] — 2026-12-01
 
 ### Added

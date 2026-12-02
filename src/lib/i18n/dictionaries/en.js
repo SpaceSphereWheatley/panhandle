@@ -417,6 +417,9 @@ export const en = {
   "settings.notifications.weekly.toggle": "Weekly reminder to plan dinners",
   "settings.notifications.weekly.day": "Day",
   "settings.notifications.weekly.time": "Time",
+  "settings.notifications.shopping.label": "Shopping",
+  "settings.notifications.shopping.toggle": "Tell me when someone else has been shopping",
+  "settings.notifications.shopping.description": "One notification when someone else finishes a shopping trip, with how many items they bought and how many are left. Applies to this device only.",
 
   "settings.store.order.label": "Aisle order",
   "settings.store.order.description": "Put the aisles in the same order as your store, and the shopping list follows the route you actually walk. The change applies to the whole household.",
