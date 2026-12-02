@@ -374,6 +374,11 @@ export const en = {
   "settings.appearance.theme.system": "Follow the system",
   "settings.appearance.haptics.label": "Vibrate on action",
   "settings.appearance.haptics.description": "A short vibration when you tick off or add items. Applies to this device only.",
+  "settings.appearance.qtySwipe.label": "Swipe to change quantity",
+  "settings.appearance.qtySwipe.description": "Hold an item on the shopping list, then swipe up or down. \"One at a time\" changes the quantity by one for each swipe; \"Continuous\" follows your finger. Applies to this device only.",
+  "settings.appearance.qtySwipe.step": "One at a time",
+  "settings.appearance.qtySwipe.continuous": "Continuous",
+  "settings.appearance.qtySwipe.off": "Off",
   "settings.appearance.preferPhoneUi.label": "Use phone layout",
   "settings.appearance.preferPhoneUi.description": "Show the phone-style layout even on this wide screen. Applies to this device only.",
 

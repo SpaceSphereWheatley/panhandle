@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.75.1] — 2026-12-02
+
+### Fixed
+- **You can now choose how holding and swiping to change an item's quantity works, or turn it off.** Under Settings → Appearance, "Swipe to change quantity" offers "One at a time" (each swipe changes the quantity by one, as before), "Continuous" (the number follows your finger up and down, one step for every little stretch you move), or "Off". Each phone keeps its own choice, and holding an item for a moment without moving still opens the editor in every mode. (`src/lib/qtySwipe.js` stores `ph_qty_swipe` per device with the same `localStorage` + event shape as the storage-tab toggle, `useQtySwipeMode` feeds it to `ItemCard.jsx`, and `useQtyScrub` gains a `mode` plus the pure `scrubContinuous`, 56px per step from where the hold started.)
+
 ## [1.75.0] — 2026-12-02
 
 ### Added

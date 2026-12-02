@@ -3,6 +3,7 @@ import { Card, SegmentedControl, Switch } from "../../../design-system/index.js"
 import { currentTheme, setTheme } from "../../../lib/theme.js";
 import { currentIntensity, setIntensity } from "../../../lib/designIntensity.js";
 import { layoutOverride, setLayoutOverride } from "../../../lib/layoutMode.js";
+import { currentQtySwipe, setQtySwipe } from "../../../lib/qtySwipe.js";
 import { useIsDesktopViewport } from "../../../hooks/useIsDesktop.js";
 import { SubpageSection } from "../SubpageSection.jsx";
 import { useTranslation } from "../../../context/LanguageContext.jsx";
@@ -30,6 +31,12 @@ export function AppearanceSubpage() {
     { value: "muted", label: t("settings.appearance.intensity.muted") },
     { value: "classic", label: t("settings.appearance.intensity.classic") },
   ];
+  const qtySwipeOptions = [
+    { value: "step", label: t("settings.appearance.qtySwipe.step") },
+    { value: "continuous", label: t("settings.appearance.qtySwipe.continuous") },
+    { value: "off", label: t("settings.appearance.qtySwipe.off") },
+  ];
+  const [qtySwipe, setQtySwipeState] = useState(currentQtySwipe());
   const [theme, setThemeState] = useState(currentTheme());
   const [intensity, setIntensityState] = useState(currentIntensity());
   const [haptics, setHapticsState] = useState(hapticsEnabled());
@@ -48,6 +55,10 @@ export function AppearanceSubpage() {
     localStorage.setItem("ph_haptics", on ? "1" : "0");
     setHapticsState(on);
     if (on && navigator.vibrate) navigator.vibrate(10);
+  }
+  function onSetQtySwipe(v) {
+    setQtySwipe(v);
+    setQtySwipeState(v);
   }
   function onSetPreferPhoneUi(on) {
     setLayoutOverride(on ? "compact" : null);
@@ -75,6 +86,13 @@ export function AppearanceSubpage() {
         description={t("settings.appearance.haptics.description")}
       >
         <Switch checked={haptics} onChange={onSetHaptics} />
+      </SubpageSection>
+
+      <SubpageSection
+        label={t("settings.appearance.qtySwipe.label")}
+        description={t("settings.appearance.qtySwipe.description")}
+      >
+        <SegmentedControl value={qtySwipe} onChange={onSetQtySwipe} options={qtySwipeOptions} />
       </SubpageSection>
 
       {isDesktopViewport && (
