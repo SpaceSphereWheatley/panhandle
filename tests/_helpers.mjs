@@ -53,8 +53,10 @@ async function waitForServer(base, proc, timeoutMs = 30000) {
 // given port. Writes a throwaway .dev.vars if one doesn't already exist (so
 // this never clobbers a developer's real one), removing it again on
 // teardown. `extraDevVars` appends extra lines (e.g. SUPERADMIN_USERNAMES=...)
-// when this test run's .dev.vars is the one being written.
-export async function startWorker({ port, extraDevVars = "" } = {}) {
+// when this test run's .dev.vars is the one being written. `extraArgs` are
+// appended to the `wrangler dev` command line (e.g. "--test-scheduled", which
+// exposes /__scheduled to fire the cron handler on demand).
+export async function startWorker({ port, extraDevVars = "", extraArgs = [] } = {}) {
   if (!port) throw new Error("startWorker requires a port");
   const base = `http://127.0.0.1:${port}/api`;
 
@@ -75,8 +77,10 @@ export async function startWorker({ port, extraDevVars = "" } = {}) {
   // proc.kill() on the npx process doesn't reach, leaving it (and its held
   // stdio pipes) running after teardown. detached:true puts it in its own
   // process group so we can kill the whole tree via the negative pid.
-  const proc = spawn("npx", ["wrangler", "dev", "--local", "--port", String(port), "--persist-to", persistPath], {
-    cwd: ROOT, stdio: ["ignore", "pipe", "pipe"], detached: true,
+  const proc = spawn("npx", ["wrangler", "dev", "--local", "--port", String(port), "--persist-to", persistPath, ...extraArgs], {
+    // TEST_WORKER_LOGS=1 passes wrangler's own output (the Worker's
+    // console.error lines) through, for debugging a failing test.
+    cwd: ROOT, stdio: ["ignore", process.env.TEST_WORKER_LOGS ? "inherit" : "pipe", process.env.TEST_WORKER_LOGS ? "inherit" : "pipe"], detached: true,
   });
 
   await waitForServer(base, proc);
@@ -153,4 +157,22 @@ export async function runSql(sql) {
   } finally {
     unlinkSync(sqlFile);
   }
+}
+
+// Runs one read-only SQL statement against the same isolated local D1 as the
+// running worker and returns its rows (runSql above only executes). Used to
+// assert on rows no HTTP endpoint exposes.
+export async function querySql(sql) {
+  const persistArgs = persistPath ? ["--persist-to", persistPath] : [];
+  const out = await new Promise((resolve, reject) => {
+    const p = spawn("npx", ["wrangler", "d1", "execute", "panhandle", "--local", "--json", "--command", sql, ...persistArgs], {
+      cwd: ROOT, stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    p.stdout.on("data", (d) => { stdout += d; });
+    p.on("exit", (code) => (code === 0 ? resolve(stdout) : reject(new Error(`d1 execute exited ${code}: ${stdout}`))));
+  });
+  // Skip any banner lines before the JSON array.
+  const parsed = JSON.parse(out.slice(out.indexOf("[")));
+  return parsed[0]?.results ?? [];
 }

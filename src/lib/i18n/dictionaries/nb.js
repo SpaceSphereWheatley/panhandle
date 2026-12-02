@@ -493,6 +493,9 @@ export const nb = {
   "settings.notifications.weekly.toggle": "Ukentlig påminnelse om å planlegge middager",
   "settings.notifications.weekly.day": "Dag",
   "settings.notifications.weekly.time": "Tidspunkt",
+  "settings.notifications.shopping.label": "Handling",
+  "settings.notifications.shopping.toggle": "Si fra når noen andre har handlet",
+  "settings.notifications.shopping.description": "Ett varsel når noen andre er ferdige med en handletur, med hvor mange varer de kjøpte og hvor mange som er igjen. Gjelder bare denne enheten.",
 
   "settings.store.order.label": "Rekkefølge på varegrupper",
   "settings.store.order.description": "Sett varegruppene i samme rekkefølge som butikken deres, så følger handlelisten ruten dere faktisk går. Endringen gjelder for hele husstanden.",

@@ -1756,6 +1756,141 @@ async function checkWeeklyReminders(env, nowMs) {
   return notified;
 }
 
+// ---------- shopping-trip finish notifications ----------
+//
+// "Someone else has been shopping": one push, to the devices that opted in,
+// when another member finishes a shopping trip. A trip is the run of purchases
+// (bought-toggles and "mark all bought") on a list tracked in one
+// `shopping_trips` row (migrations/0036_shopping_trip_notifications.sql).
+//
+// Deliberately NOT one push per item, and no "started shopping" push: a trip
+// checks off 10-20 items in a few minutes, and a stray tick at home ("we
+// already had eggs") is not a trip. So a trip only counts once it has at least
+// `minItems` purchases, and only a counted trip ever produces a notification.
+// It ends — and the summary goes out — as soon as the last unbought item on the
+// list is checked off, or, for a trip that ends with items left over, once
+// nothing has been bought for `idleMs` (found by the 15-minute cron, so that
+// summary can arrive up to one cron tick after the idle gap).
+//
+// Exported as one object (not bare numbers) because workerd treats every named
+// export of the entry module as an entrypoint — see CONNECTOR_TOKEN.
+export const SHOPPING_TRIP = { idleMs: 30 * 60 * 1000, minItems: 3 };
+
+// A trip is still in progress if it hasn't been ended and its last purchase was
+// within the idle gap.
+export function isTripActive(trip, nowMs) {
+  return !!trip && !trip.ended && nowMs - trip.last_activity_at < SHOPPING_TRIP.idleMs;
+}
+
+// Push payloads in this app are Norwegian and fixed server-side (a device's UI
+// language isn't known here) — same as the ping and the reminders.
+export function shoppingFinishedPayload(name, count, left) {
+  const bought = count === 1 ? "1 vare" : `${count} varer`;
+  const rest = left > 0 ? `${left} igjen` : "ingenting igjen";
+  return { title: "Panhandle", body: `${name} har handlet: ${bought} kjøpt, ${rest}`, url: "/app.html" };
+}
+
+// Ends a trip and, if it was a real one, tells the opted-in devices of everyone
+// but the shopper. The `ended` claim comes first and is one conditional UPDATE,
+// so two concurrent callers (the toggle that emptied the list and the cron, or
+// two replayed toggles) can never both send it.
+async function finishShoppingTrip(env, listId, trip) {
+  const claim = await env.DB.prepare(
+    "UPDATE shopping_trips SET ended = 1 WHERE list_id = ?1 AND ended = 0"
+  ).bind(listId).run();
+  if (claim.meta.changes === 0) return;
+  if (trip.item_count < SHOPPING_TRIP.minItems) return;
+
+  const { results: subs } = await env.DB.prepare(
+    "SELECT endpoint, p256dh, auth, username FROM push_subscriptions WHERE list_id = ?1 AND shopping_finish_notify = 1"
+  ).bind(listId).all();
+  const shopper = String(trip.username).toLowerCase();
+  const targets = subs.filter((s) => String(s.username).toLowerCase() !== shopper);
+  if (targets.length === 0) return;
+
+  const remaining = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM list_items WHERE list_id = ?1 AND bought = 0"
+  ).bind(listId).first();
+  const who = await env.DB.prepare(
+    "SELECT name FROM users WHERE username = ?1 COLLATE NOCASE"
+  ).bind(trip.username).first();
+  const payload = shoppingFinishedPayload(who?.name || trip.username, trip.item_count, remaining?.n ?? 0);
+  await Promise.all(targets.map((sub) => sendPushToSubscription(env, sub, payload)));
+}
+
+// Called from the bought-toggle and "mark all bought" handlers after their own
+// write. `delta` is +1 for a purchase (or +N for the sweep) and -1 for an undo.
+// Never throws: tracking a trip is a side effect and must not fail the purchase
+// the user actually made. The shopper's username is copied by value into the
+// trip row; a rename mid-trip (see renameUsername) can at worst send them their
+// own summary once, which isn't worth a cascade.
+export async function recordShoppingActivity(env, user, delta, nowMs) {
+  try {
+    const listId = user.list_id;
+    const trip = await env.DB.prepare(
+      "SELECT username, last_activity_at, item_count, ended FROM shopping_trips WHERE list_id = ?1"
+    ).bind(listId).first();
+    const active = isTripActive(trip, nowMs);
+
+    if (delta < 0) {
+      // An undo only corrects the count of a trip in progress; it never starts
+      // one and doesn't count as activity.
+      if (active) {
+        await env.DB.prepare(
+          "UPDATE shopping_trips SET item_count = MAX(item_count + ?2, 0) WHERE list_id = ?1 AND ended = 0"
+        ).bind(listId, delta).run();
+      }
+      return;
+    }
+
+    // A real trip whose idle gap passed before the cron got to it would be
+    // overwritten by the new one below and its summary lost — send it first.
+    if (trip && !trip.ended && !active) await finishShoppingTrip(env, listId, trip);
+
+    let shopper = user.username;
+    let count = delta;
+    if (active) {
+      shopper = trip.username;
+      count = trip.item_count + delta;
+      await env.DB.prepare(
+        "UPDATE shopping_trips SET item_count = item_count + ?2, last_activity_at = ?3 WHERE list_id = ?1 AND ended = 0"
+      ).bind(listId, delta, nowMs).run();
+    } else {
+      await env.DB.prepare(`
+        INSERT INTO shopping_trips (list_id, username, last_activity_at, item_count, ended) VALUES (?1, ?2, ?3, ?4, 0)
+        ON CONFLICT(list_id) DO UPDATE SET username = excluded.username,
+          last_activity_at = excluded.last_activity_at, item_count = excluded.item_count, ended = 0
+      `).bind(listId, shopper, nowMs, count).run();
+    }
+
+    // The list being emptied ends a counted trip on the spot. (Only look when
+    // the trip is big enough to matter — most toggles never run this query.)
+    if (count >= SHOPPING_TRIP.minItems) {
+      const left = await env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM list_items WHERE list_id = ?1 AND bought = 0"
+      ).bind(listId).first();
+      if (left?.n === 0) await finishShoppingTrip(env, listId, { username: shopper, item_count: count });
+    }
+  } catch (e) {
+    console.error("shopping trip tracking failed", e?.message ?? e);
+  }
+}
+
+// Cron half: ends every trip that has been quiet for the idle gap. Takes `now`
+// as a parameter, like the reminder checks, so tests can drive it.
+export async function checkShoppingTrips(env, nowMs) {
+  const { results: stale } = await env.DB.prepare(
+    "SELECT list_id, username, item_count FROM shopping_trips WHERE ended = 0 AND last_activity_at < ?1"
+  ).bind(nowMs - SHOPPING_TRIP.idleMs).all();
+  for (const trip of stale) {
+    try {
+      await finishShoppingTrip(env, trip.list_id, trip);
+    } catch (e) {
+      console.error("shopping trip finish failed", e?.message ?? e);
+    }
+  }
+}
+
 // Cron entry point (TODO #7 phases 1-2), dispatching to each independently
 // testable notification-type check. Exported (not just called from
 // `scheduled` below) and takes `now` as a parameter rather than reading
@@ -2399,6 +2534,7 @@ async function handleAccountDelete(ctx) {
             env.DB.prepare("DELETE FROM category_order WHERE list_id = ?1").bind(user.list_id),
             env.DB.prepare("DELETE FROM list_invites WHERE list_id = ?1").bind(user.list_id),
             env.DB.prepare("DELETE FROM item_templates WHERE list_id = ?1").bind(user.list_id),
+            env.DB.prepare("DELETE FROM shopping_trips WHERE list_id = ?1").bind(user.list_id),
             // storage_box_items cascades automatically from this (its FK is
             // to storage_boxes(id), not lists(id) directly).
             env.DB.prepare("DELETE FROM storage_boxes WHERE list_id = ?1").bind(user.list_id),
@@ -2616,6 +2752,7 @@ async function handleAdminUserDelete(ctx, cap1) {
             env.DB.prepare("DELETE FROM category_order WHERE list_id = ?1").bind(row.list_id),
             env.DB.prepare("DELETE FROM list_invites WHERE list_id = ?1").bind(row.list_id),
             env.DB.prepare("DELETE FROM item_templates WHERE list_id = ?1").bind(row.list_id),
+            env.DB.prepare("DELETE FROM shopping_trips WHERE list_id = ?1").bind(row.list_id),
             env.DB.prepare("DELETE FROM storage_boxes WHERE list_id = ?1").bind(row.list_id),
             // See DELETE /account's cascade: list_presence has no ON DELETE
             // CASCADE, so it must go before DELETE FROM lists or the batch
@@ -2984,7 +3121,9 @@ async function handleListMarkAllBought(ctx) {
         UPDATE list_items SET bought = 1, bought_at = datetime('now'), important = 0
         WHERE list_id = ?1 AND bought = 0
       `).bind(user.list_id).run();
-      return authedJson({ ok: true, marked: res.meta?.changes ?? 0 });
+      const marked = res.meta?.changes ?? 0;
+      if (marked > 0) await recordShoppingActivity(env, user, marked, Date.now());
+      return authedJson({ ok: true, marked });
     }
 
 // The optional "remind me every N days" item setting (item_catalogue.
@@ -3101,6 +3240,11 @@ async function handleListItemToggle(ctx, cap1) {
           WHERE id = ?1
         `).bind(item.catalogue_id, osloDateModifier(Date.now())).run();
       }
+      // Feeds the "someone else has been shopping" notification (see
+      // recordShoppingActivity). Awaited rather than fire-and-forget since
+      // route() has no execution context to waitUntil on; it only does real
+      // work (a push) on the toggle that finishes a trip.
+      await recordShoppingActivity(env, user, item.bought === 0 ? 1 : -1, Date.now());
       return authedJson({ ok: true });
     }
 
@@ -3931,7 +4075,7 @@ async function handlePushReminderSettingsGet(ctx) {
       const endpoint = url.searchParams.get("endpoint") || "";
       const row = endpoint
         ? await env.DB.prepare(
-            "SELECT meal_reminder_enabled, meal_reminder_time, weekly_reminder_enabled, weekly_reminder_time, weekly_reminder_day FROM push_subscriptions WHERE endpoint = ?1 AND list_id = ?2"
+            "SELECT meal_reminder_enabled, meal_reminder_time, weekly_reminder_enabled, weekly_reminder_time, weekly_reminder_day, shopping_finish_notify FROM push_subscriptions WHERE endpoint = ?1 AND list_id = ?2"
           ).bind(endpoint, user.list_id).first()
         : null;
       return authedJson({
@@ -3940,6 +4084,8 @@ async function handlePushReminderSettingsGet(ctx) {
         weekly_reminder_enabled: row ? !!row.weekly_reminder_enabled : true,
         weekly_reminder_time: row?.weekly_reminder_time || "18:00",
         weekly_reminder_day: row ? Number(row.weekly_reminder_day) : 6,
+        // Opt-in, so an unsubscribed device reads as off (unlike the reminders).
+        shopping_finish_notify: row ? !!row.shopping_finish_notify : false,
       });
     }
 
@@ -3969,13 +4115,16 @@ async function handlePushReminderSettingsPost(ctx) {
           meal_reminder_enabled = ?1, meal_reminder_time = ?2,
           weekly_reminder_enabled = ?3, weekly_reminder_time = ?4,
           weekly_reminder_day = ?5,
+          shopping_finish_notify = COALESCE(?8, shopping_finish_notify),
           updated_at = datetime('now')
         WHERE endpoint = ?6 AND list_id = ?7
       `).bind(
         body.meal_reminder_enabled ? 1 : 0, body.meal_reminder_time,
         body.weekly_reminder_enabled ? 1 : 0, body.weekly_reminder_time,
         body.weekly_reminder_day,
-        body.endpoint, user.list_id
+        body.endpoint, user.list_id,
+        // Omitted (an older client) leaves the stored choice alone.
+        typeof body.shopping_finish_notify === "boolean" ? (body.shopping_finish_notify ? 1 : 0) : null
       ).run();
       if (res.meta.changes === 0) {
         return authedErr("NO_ACTIVE_SUBSCRIPTION", 404);
@@ -4335,6 +4484,7 @@ const worker = {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(runNotificationPass(env, event.scheduledTime));
     ctx.waitUntil(checkCatalogueSync(env));
+    ctx.waitUntil(checkShoppingTrips(env, event.scheduledTime));
   },
 };
 

@@ -120,6 +120,7 @@ async function runHttpTests(BASE) {
   assert.deepEqual(await preSubRes.json(), {
     meal_reminder_enabled: true, meal_reminder_time: "18:00",
     weekly_reminder_enabled: true, weekly_reminder_time: "18:00", weekly_reminder_day: 6,
+    shopping_finish_notify: false, // opt-in, so off (unlike the two reminders)
   }, "an unsubscribed device sees the reminder defaults (weekly_reminder_day defaults to Sunday)");
 
   // POST to an endpoint with no subscription row is a 404 (nothing to update).
@@ -153,6 +154,7 @@ async function runHttpTests(BASE) {
   assert.deepEqual(await readDeviceRes.json(), {
     meal_reminder_enabled: false, meal_reminder_time: "07:30",
     weekly_reminder_enabled: false, weekly_reminder_time: "09:15", weekly_reminder_day: 2,
+    shopping_finish_notify: false, // this save omitted the field: it stays at its default
   }, "a device's saved reminder settings, including its chosen weekday, are readable back");
 
   // A different list can't see or touch this device's settings (scoped to the
@@ -161,6 +163,7 @@ async function runHttpTests(BASE) {
   assert.deepEqual(await crossListRes.json(), {
     meal_reminder_enabled: true, meal_reminder_time: "18:00",
     weekly_reminder_enabled: true, weekly_reminder_time: "18:00", weekly_reminder_day: 6,
+    shopping_finish_notify: false,
   }, "another list must not see this device's reminder settings");
   const crossListSaveRes = await fetch(`${BASE}/push/reminder-settings`, {
     method: "POST", headers: authB,
