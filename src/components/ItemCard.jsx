@@ -5,6 +5,7 @@ import { cardComponent } from "../design-system/index.js";
 import { cap, parseSqliteDatetime, haptic } from "../lib/shoppingUtils.js";
 import { useLongPress } from "../hooks/useLongPress.js";
 import { useQtyScrub } from "../hooks/useQtyScrub.js";
+import { useQtySwipeMode } from "../hooks/useQtySwipeMode.js";
 import { useMotionConfig } from "../hooks/useMotionConfig.js";
 import { useDesignIntensity } from "../hooks/useDesignIntensity.js";
 import { useIsDesktop } from "../hooks/useIsDesktop.js";
@@ -63,9 +64,12 @@ export function ItemCard({ item, resolving, evicting, onToggle, onToggleImportan
   const isDesktop = useIsDesktop();
   // Hold-then-swipe to change quantity (see useQtyScrub). Touch affordance like
   // the important-swipe: off on desktop, and only for rows the caller passes
-  // `onSetQty` to (unbought rows — "Recently bought" doesn't).
+  // `onSetQty` to (unbought rows — "Recently bought" doesn't), and the per-device
+  // Appearance setting can turn it off or make it continuous.
+  const qtySwipeMode = useQtySwipeMode();
   const { scrub, scrubbedRef, handlers: scrubHandlers } = useQtyScrub({
-    enabled: !!onSetQty && !item.bought && !isDesktop,
+    enabled: !!onSetQty && !item.bought && !isDesktop && qtySwipeMode !== "off",
+    mode: qtySwipeMode,
     qty: item.qty || 1,
     onChange: (q) => onSetQty(item.id, q),
   });

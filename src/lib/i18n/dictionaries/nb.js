@@ -450,6 +450,11 @@ export const nb = {
   "settings.appearance.theme.system": "Følg systemet",
   "settings.appearance.haptics.label": "Vibrasjon ved handling",
   "settings.appearance.haptics.description": "Kort vibrasjon når du krysser av eller legger til varer. Gjelder bare denne enheten.",
+  "settings.appearance.qtySwipe.label": "Sveip for å endre antall",
+  "settings.appearance.qtySwipe.description": "Hold på en vare i handlelisten, og sveip opp eller ned. «Ett om gangen» endrer antallet med én for hvert sveip, «Kontinuerlig» følger fingeren din. Gjelder bare denne enheten.",
+  "settings.appearance.qtySwipe.step": "Ett om gangen",
+  "settings.appearance.qtySwipe.continuous": "Kontinuerlig",
+  "settings.appearance.qtySwipe.off": "Av",
   "settings.appearance.preferPhoneUi.label": "Bruk mobilvisning",
   "settings.appearance.preferPhoneUi.description": "Vis mobilvisningen selv på denne brede skjermen. Gjelder bare denne enheten.",
 

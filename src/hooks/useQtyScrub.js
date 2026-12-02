@@ -18,12 +18,20 @@ import { haptic } from "../lib/shoppingUtils.js";
 // editor" hold: holding armed *without moving* for that long opens the editor,
 // exactly as before, while any movement past its tolerance cancels it.
 //
+// A per-device setting (Settings → Appearance, src/lib/qtySwipe.js) can switch
+// this off or make it continuous: the quantity then follows the finger, one
+// step per SCRUB_CONTINUOUS_PX, instead of one step per swipe.
+//
 // The caller gets `onChange(nextQty)` only on release, and only if the value
 // moved from where it started, so a scrub is one write, not one per step.
 export const SCRUB_ARM_MS = 250;
 export const SCRUB_SLOP_PX = 8;
 export const SCRUB_STEP_PX = 28;
 export const SCRUB_REARM_PX = 10;
+// Continuous mode: how far the finger travels per step. Longer than the
+// one-per-swipe threshold on purpose — it has to be easy to land on the number
+// you want without overshooting.
+export const SCRUB_CONTINUOUS_PX = 56;
 export const QTY_MIN = 1;
 export const QTY_MAX = 99;
 
@@ -41,11 +49,20 @@ export function scrubStep(qty, dy, latched) {
   return { qty: clampQty(qty + (dy < 0 ? 1 : -1)), latched: true };
 }
 
+// Continuous mode: the quantity tracks the finger. `startQty` is the value when
+// the row armed and `dy` the vertical offset from where it came down (negative =
+// up); returns the clamped quantity.
+export function scrubContinuous(startQty, dy) {
+  return clampQty(startQty + Math.round(-dy / SCRUB_CONTINUOUS_PX));
+}
+
 const blockTouchScroll = (e) => {
   if (e.cancelable) e.preventDefault();
 };
 
-export function useQtyScrub({ enabled, qty, onChange }) {
+// `mode` is "step" (one change per swipe) or "continuous" (see qtySwipe.js);
+// whether the gesture exists at all is the caller's `enabled`.
+export function useQtyScrub({ enabled, qty, onChange, mode = "step" }) {
   const [scrub, setScrub] = useState(null); // null, or { qty } while armed
   const timerRef = useRef(null);
   const stateRef = useRef({ armed: false, startX: 0, startY: 0, startQty: 0, qty: 0, latched: false });
@@ -112,12 +129,18 @@ export function useQtyScrub({ enabled, qty, onChange }) {
       if (timerRef.current && Math.hypot(e.clientX - s.startX, dy) > SCRUB_SLOP_PX) clearTimer();
       return;
     }
-    const next = scrubStep(s.qty, dy, s.latched);
-    s.latched = next.latched;
-    if (next.qty !== s.qty) {
-      s.qty = next.qty;
+    let nextQty;
+    if (mode === "continuous") {
+      nextQty = scrubContinuous(s.startQty, dy);
+    } else {
+      const next = scrubStep(s.qty, dy, s.latched);
+      s.latched = next.latched;
+      nextQty = next.qty;
+    }
+    if (nextQty !== s.qty) {
+      s.qty = nextQty;
       haptic();
-      setScrub({ qty: next.qty });
+      setScrub({ qty: nextQty });
     }
   }
 
