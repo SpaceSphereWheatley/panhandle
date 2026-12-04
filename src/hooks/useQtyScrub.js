@@ -181,9 +181,17 @@ export function useQtyScrub({ enabled, qty, onChange, mode = "step" }) {
     if (stateRef.current.armed) e.preventDefault();
   }
 
+  // Drops an armed scrub without saving. ItemCard calls this when the 500ms
+  // long-press opens the editor: the modal then swallows the pointerup, so
+  // without it the scrub (its accent frame and the page scroll block) never ends.
+  function cancel() {
+    end(false);
+  }
+
   return {
     scrub,
     scrubbedRef,
+    cancel,
     handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onPointerLeave, onClickCapture, onContextMenu },
   };
 }
