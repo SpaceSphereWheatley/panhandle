@@ -174,6 +174,8 @@ When the user says "finish up" (or similar) on a branch with work ready to ship:
 
 **What "wait for checks/review" actually means here.** There is no second human reviewer — this is a solo dev plus Claude — so "review" is **not** a human approval gate to wait on (waiting on one indefinitely, or silently skipping it, are both wrong). The real pre-merge signals are: CI status (below), the Cloudflare deploy-preview bot comment plus a hands-on click-through of that preview URL, and — only when the user explicitly asks for it — a Copilot review. Absent an explicit Copilot request, the deploy-preview click-through is the review.
 
+**Merge PRs with a normal merge commit, not squash or rebase.** When merging via the API use `merge_method=merge`, so every branch commit stays in `main`'s history.
+
 **Never merge on red CI.** Because Cloudflare's Git integration deploys on push independently of GH Actions, a merge with failing lint/unit-tests still redeploys prod — only a Cloudflare *build* failure actually blocks a deploy, and nothing enforces the "watch CI" step. So treat red CI as a hard stop: don't merge until lint, secret-scan, migration-numbering, and the unit-test jobs are green (and, on the paths that trigger it, the integration job — see Testing conventions). A red run means "fix it or wait for it," never "merge anyway; it deploys regardless."
 
 **Every PR description starts with a one-sentence, plain-English summary for a non-developer** — what changed and why it matters to someone using the app, no jargon (endpoint names, file paths, flag names). Put it first, above the technical `## Summary`/`## Test plan` detail.
