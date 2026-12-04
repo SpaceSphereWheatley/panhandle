@@ -58,7 +58,11 @@ export function ItemCard({ item, resolving, evicting, onToggle, onToggleImportan
     !item.bought &&
     !!staleItemDays &&
     Date.now() - parseSqliteDatetime(item.added_at).getTime() > staleItemDays * 24 * 60 * 60 * 1000;
-  const longPress = useLongPress(() => onEdit(item.id));
+  const cancelScrubRef = useRef(null);
+  const longPress = useLongPress(() => {
+    cancelScrubRef.current?.();
+    onEdit(item.id);
+  });
   const { shouldAnimate, transition } = useMotionConfig();
   const intensity = useDesignIntensity();
   const isDesktop = useIsDesktop();
@@ -67,12 +71,13 @@ export function ItemCard({ item, resolving, evicting, onToggle, onToggleImportan
   // `onSetQty` to (unbought rows — "Recently bought" doesn't), and the per-device
   // Appearance setting can turn it off or make it continuous.
   const qtySwipeMode = useQtySwipeMode();
-  const { scrub, scrubbedRef, handlers: scrubHandlers } = useQtyScrub({
+  const { scrub, scrubbedRef, cancel: cancelScrub, handlers: scrubHandlers } = useQtyScrub({
     enabled: !!onSetQty && !item.bought && !isDesktop && qtySwipeMode !== "off",
     mode: qtySwipeMode,
     qty: item.qty || 1,
     onChange: (q) => onSetQty(item.id, q),
   });
+  cancelScrubRef.current = cancelScrub;
   // Both hooks listen on the same pointer events; run both rather than let the
   // later spread clobber the earlier one.
   const gestureHandlers = {};
