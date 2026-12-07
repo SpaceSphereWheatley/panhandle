@@ -5,6 +5,8 @@ import { useToast } from "../../../context/ToastContext.jsx";
 import { Card, Input, Select } from "../../../design-system/index.js";
 import { useLanguage, useTranslation } from "../../../context/LanguageContext.jsx";
 import { weekdayNames } from "../../../lib/i18n/dateLocale.js";
+import { api } from "../../../lib/api.js";
+import { PLAN_HISTORY_DAYS_OPTIONS, PLAN_HISTORY_DAYS_DEFAULT } from "../../../../shared/planHistory.js";
 import { SubpageSection } from "../SubpageSection.jsx";
 import { apiErrorMessage } from "../../../lib/apiError.js";
 
@@ -117,6 +119,67 @@ export function DinnerDutySubpage() {
           })}
         </div>
       </SubpageSection>
+
+      <PlanHistorySection toast={toast} t={t} />
     </Card>
+  );
+}
+
+// How long past dinners are kept. A shared per-list setting stored on
+// /notification-settings (plan_history_days); older days are deleted the next
+// time anyone opens the planner.
+function PlanHistorySection({ toast, t }) {
+  const [days, setDays] = useState(PLAN_HISTORY_DAYS_DEFAULT);
+
+  useEffect(() => {
+    api("/notification-settings").then((res) => {
+      if (!res.error && res.plan_history_days) setDays(res.plan_history_days);
+    });
+  }, []);
+
+  async function choose(value) {
+    const previous = days;
+    setDays(value);
+    try {
+      const res = await api("/notification-settings", {
+        method: "POST",
+        body: JSON.stringify({ plan_history_days: value }),
+      });
+      if (res.error) {
+        setDays(previous);
+        toast(apiErrorMessage(res, t), { error: true });
+      }
+    } catch {
+      setDays(previous);
+      toast(t("shoppingList.toast.genericError"), { error: true });
+    }
+  }
+
+  return (
+    <SubpageSection
+      label={t("settings.household.history.label")}
+      description={t("settings.household.history.description")}
+    >
+      <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
+        <legend style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
+          {t("settings.household.history.label")}
+        </legend>
+        {PLAN_HISTORY_DAYS_OPTIONS.map((value) => (
+          <label
+            key={value}
+            style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", cursor: "pointer" }}
+          >
+            <input
+              type="radio"
+              name="plan-history-days"
+              checked={days === value}
+              onChange={() => choose(value)}
+              style={{ margin: 0 }}
+            />
+            <span style={{ color: "var(--text-primary)" }}>{t(`settings.household.history.option.${value}`)}</span>
+          </label>
+        ))}
+      </fieldset>
+    </SubpageSection>
   );
 }

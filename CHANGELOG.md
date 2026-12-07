@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.76.0] — 2026-12-07
+
+### Changed
+- **Planned dinners are now kept for 6 months instead of two weeks, and you can choose how long.** Under Settings → Dinner duty, "How long to keep past dinners" offers 2 weeks, 1 month, 3 months, 6 months (the default) or 1 year, and the choice applies to the whole household. Your saved meals are never deleted, only old planned days. Note that the Meals tab itself still only pages back one week; older days are kept (and show in the calendar feed) but aren't browsable there yet. (Migration `0037_plan_history_days.sql` adds `notification_settings.plan_history_days`, default 180; `GET`/`POST /notification-settings` now carry it, with each field optional on POST; `GET /plan`'s pruning uses it instead of the hard-coded 14 days; the allowed options live in `shared/planHistory.js`.)
+
 ## [1.75.2] — 2026-12-04
 
 ### Fixed

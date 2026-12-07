@@ -14,6 +14,7 @@
 
 import { VERSION } from "../shared/version.js";
 import { CATEGORIES, normalizeCategoryOrder } from "../shared/categories.js";
+import { PLAN_HISTORY_DAYS_OPTIONS, PLAN_HISTORY_DAYS_DEFAULT } from "../shared/planHistory.js";
 import { ERROR_MESSAGES_EN } from "../shared/errorCodes.js";
 import { buildPushHTTPRequest } from "@pushforge/builder";
 import { createConnector } from "./mcp.js";
@@ -3655,14 +3656,14 @@ async function handleMealDelete(ctx, cap1) {
 async function handlePlanGet(ctx) {
   const { env, url, user, authedJson } = ctx;
 
-      // The frontend only ever navigates to last/this/next week (at most 13
-      // days before today), so there's no value in keeping plan rows beyond
-      // that — opportunistically drop anything older on every read. The
-      // 14-day cutoff (vs. 13) is a safety margin against clock/timezone
-      // skew between the server's `now` and a client's local "today".
+      // Opportunistically drop plan rows older than the household's chosen
+      // history length (notification_settings.plan_history_days, default 180,
+      // set in Settings) on every read. A list with no settings row yet uses
+      // the default. The calendar feed skips this sweep on purpose.
       await env.DB.prepare(
-        "DELETE FROM meal_plan WHERE list_id = ?1 AND plan_date < date('now', '-14 days')"
-      ).bind(user.list_id).run();
+        `DELETE FROM meal_plan WHERE list_id = ?1 AND plan_date < date('now', '-' ||
+           COALESCE((SELECT plan_history_days FROM notification_settings WHERE list_id = ?1), ?2) || ' days')`
+      ).bind(user.list_id, PLAN_HISTORY_DAYS_DEFAULT).run();
       const from = url.searchParams.get("from");
       const to = url.searchParams.get("to");
       let q = `SELECT p.id, p.plan_date, p.responsible, m.name AS meal_name, m.id AS meal_id,
@@ -4040,10 +4041,11 @@ async function handleNotificationSettingsGet(ctx) {
   const { env, user, authedJson } = ctx;
 
       const row = await env.DB.prepare(
-        "SELECT stale_item_days FROM notification_settings WHERE list_id = ?1"
+        "SELECT stale_item_days, plan_history_days FROM notification_settings WHERE list_id = ?1"
       ).bind(user.list_id).first();
       return authedJson({
         stale_item_days: row?.stale_item_days ?? 7,
+        plan_history_days: row?.plan_history_days ?? PLAN_HISTORY_DAYS_DEFAULT,
       });
     }
 
@@ -4052,20 +4054,30 @@ async function handleNotificationSettingsPost(ctx) {
 
       const body = await readJson(request);
       if (!body) return authedErr("INVALID_REQUEST", 400);
-      const staleItemDays = Number(body.stale_item_days);
-      if (!Number.isInteger(staleItemDays) || staleItemDays < STALE_ITEM_DAYS_MIN || staleItemDays > STALE_ITEM_DAYS_MAX) {
+      // Both fields are optional so each settings page can save its own one
+      // (and an older client that only sends stale_item_days keeps working);
+      // an omitted field is left as it is. At least one must be present.
+      const hasStale = body.stale_item_days !== undefined;
+      const hasHistory = body.plan_history_days !== undefined;
+      if (!hasStale && !hasHistory) return authedErr("INVALID_REQUEST", 400);
+      const staleItemDays = hasStale ? Number(body.stale_item_days) : null;
+      if (hasStale && (!Number.isInteger(staleItemDays) || staleItemDays < STALE_ITEM_DAYS_MIN || staleItemDays > STALE_ITEM_DAYS_MAX)) {
         return authedErr("INVALID_DAY_COUNT", 400);
       }
-      // Only stale_item_days is written; the reminder columns still exist on
-      // this table (expand/contract — not yet dropped) but are no longer read
-      // or written by any code path.
+      const planHistoryDays = hasHistory ? Number(body.plan_history_days) : null;
+      if (hasHistory && !PLAN_HISTORY_DAYS_OPTIONS.includes(planHistoryDays)) {
+        return authedErr("INVALID_DAY_COUNT", 400);
+      }
+      // Only these two columns are written; the old reminder columns were
+      // dropped (see migration 0021).
       await env.DB.prepare(`
-        INSERT INTO notification_settings (list_id, stale_item_days)
-        VALUES (?1, ?2)
+        INSERT INTO notification_settings (list_id, stale_item_days, plan_history_days)
+        VALUES (?1, COALESCE(?2, 7), COALESCE(?3, ?4))
         ON CONFLICT(list_id) DO UPDATE SET
-          stale_item_days = excluded.stale_item_days,
+          stale_item_days = COALESCE(?2, stale_item_days),
+          plan_history_days = COALESCE(?3, plan_history_days),
           updated_at = datetime('now')
-      `).bind(user.list_id, staleItemDays).run();
+      `).bind(user.list_id, staleItemDays, planHistoryDays, PLAN_HISTORY_DAYS_DEFAULT).run();
       return authedJson({ ok: true });
     }
 

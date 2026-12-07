@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.75.2] — 2026-12-04
+
+### Fixed
+- **Holding an item to open its editor no longer leaves a frame stuck around the item afterwards.** The frame (and a block on scrolling the page) belonged to the hold-then-swipe quantity gesture, which switched on slightly before the editor opened and never switched off because the editor took the finger release. Opening the editor now ends that gesture first. (`useQtyScrub` returns a `cancel()` that `ItemCard.jsx` calls from the long-press callback.)
+
 ## [1.75.1] — 2026-12-02
 
 ### Fixed

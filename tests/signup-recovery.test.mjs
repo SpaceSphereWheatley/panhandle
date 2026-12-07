@@ -243,7 +243,7 @@ async function testChangeEmailRenamesUsernameEverywhere(BASE) {
   });
   assert.equal(addRes.status, 200, "seeding a shopping-list item should succeed");
 
-  // GET /plan opportunistically prunes rows older than 14 days on every read
+  // GET /plan opportunistically prunes rows older than the household's history setting on every read
   // (see CLAUDE.md's Data flow) — today's date keeps this row alive for the
   // GET below instead of getting swept before it can be asserted on.
   const planDate = new Date().toISOString().slice(0, 10);

@@ -573,6 +573,13 @@ export const nb = {
   "settings.household.recurring.describePlaceholder": "Beskriv ansvaret",
   "settings.household.recurring.describeAria": "Beskriv ansvar for {day}",
   "settings.household.recurring.saved": "Lagret.",
+  "settings.household.history.label": "Hvor lenge middager beholdes",
+  "settings.household.history.description": "Planlagte middager eldre enn dette slettes. De lagrede rettene dine påvirkes aldri. Gjelder hele husstanden.",
+  "settings.household.history.option.14": "2 uker",
+  "settings.household.history.option.30": "1 måned",
+  "settings.household.history.option.90": "3 måneder",
+  "settings.household.history.option.180": "6 måneder (standard)",
+  "settings.household.history.option.365": "1 år",
 
   "settings.admin.stat.catalogueItems": "Varer i katalog",
   "settings.admin.stat.itemsWithoutIcon": "Varer uten ikon",

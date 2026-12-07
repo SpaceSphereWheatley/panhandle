@@ -497,6 +497,13 @@ export const en = {
   "settings.household.recurring.describePlaceholder": "Describe the arrangement",
   "settings.household.recurring.describeAria": "Describe the arrangement for {day}",
   "settings.household.recurring.saved": "Saved.",
+  "settings.household.history.label": "How long to keep past dinners",
+  "settings.household.history.description": "Planned dinners older than this are deleted. Your saved meals are never affected. Applies to the whole household.",
+  "settings.household.history.option.14": "2 weeks",
+  "settings.household.history.option.30": "1 month",
+  "settings.household.history.option.90": "3 months",
+  "settings.household.history.option.180": "6 months (default)",
+  "settings.household.history.option.365": "1 year",
 
   "settings.admin.stat.catalogueItems": "Items in catalogue",
   "settings.admin.stat.itemsWithoutIcon": "Items without an icon",
