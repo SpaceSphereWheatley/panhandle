@@ -80,8 +80,21 @@ export function useQtyScrub({ enabled, qty, onChange, mode = "step" }) {
     }
   }
 
+  // Armed-gesture safety net: the row's own pointerup/cancel can be lost (the
+  // release lands on another element, a modal takes it, the row re-renders into
+  // a new position), which would leave the scrub frame and the scroll block on
+  // for good. While armed, the window hears the release as well.
+  const windowEndRef = useRef(null);
+  function removeWindowEnd() {
+    if (!windowEndRef.current) return;
+    window.removeEventListener("pointerup", windowEndRef.current);
+    window.removeEventListener("pointercancel", windowEndRef.current);
+    windowEndRef.current = null;
+  }
+
   function disarm() {
     clearTimer();
+    removeWindowEnd();
     window.removeEventListener("touchmove", blockTouchScroll);
     stateRef.current.armed = false;
     setScrub(null);
@@ -93,6 +106,10 @@ export function useQtyScrub({ enabled, qty, onChange, mode = "step" }) {
     () => () => {
       clearTimeout(timerRef.current);
       window.removeEventListener("touchmove", blockTouchScroll);
+      if (windowEndRef.current) {
+        window.removeEventListener("pointerup", windowEndRef.current);
+        window.removeEventListener("pointercancel", windowEndRef.current);
+      }
     },
     []
   );
@@ -100,7 +117,9 @@ export function useQtyScrub({ enabled, qty, onChange, mode = "step" }) {
   function onPointerDown(e) {
     suppressClickRef.current = false;
     scrubbedRef.current = false;
-    if (!enabled || (e.pointerType === "mouse" && e.button !== 0)) return;
+    // Touch/pen only. A mouse has no implicit pointer capture, so a click held
+    // past ARM_MS and released off the row would never end the scrub.
+    if (!enabled || e.pointerType === "mouse") return;
     const s = stateRef.current;
     s.armed = false;
     s.startX = e.clientX;
@@ -115,6 +134,10 @@ export function useQtyScrub({ enabled, qty, onChange, mode = "step" }) {
       suppressClickRef.current = true;
       scrubbedRef.current = true;
       window.addEventListener("touchmove", blockTouchScroll, { passive: false });
+      removeWindowEnd();
+      windowEndRef.current = (ev) => end(ev.type === "pointerup");
+      window.addEventListener("pointerup", windowEndRef.current);
+      window.addEventListener("pointercancel", windowEndRef.current);
       haptic();
       setScrub({ qty: s.qty });
     }, SCRUB_ARM_MS);

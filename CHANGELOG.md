@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.76.1] — 2026-12-07
+
+### Fixed
+- **A frame no longer stays stuck around items after you change their quantity.** The frame belongs to the hold-then-swipe quantity gesture, which could miss the moment you let go (for example when you released a mouse button off the item) and then never switched off, so several items could keep it. The gesture now only starts for touch or pen, and it also ends when the release is heard anywhere on the page. (`useQtyScrub` ignores `pointerType === "mouse"` and, once armed, listens for `pointerup`/`pointercancel` on `window` as well as on the row.)
+
 ## [1.76.0] — 2026-12-07
 
 ### Changed
