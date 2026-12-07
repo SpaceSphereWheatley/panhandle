@@ -159,7 +159,7 @@ export function BoxEditModal({ box, claimNumber, existingLocations, onClose, onS
             )}
 
             <label htmlFor="box-edit-name">{t("storage.edit.nameLabel")}</label>
-            <Input id="box-edit-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("storage.edit.namePlaceholder")} />
+            <Input id="box-edit-name" data-autofocus={box ? undefined : ""} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("storage.edit.namePlaceholder")} />
 
             <label htmlFor="box-edit-location">{t("storage.edit.locationLabel")}</label>
             <Input

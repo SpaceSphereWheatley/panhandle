@@ -123,6 +123,17 @@ From an interaction-consistency pass (2026-08-05, TODO #145/#146/#150/#151) over
 - Composing `useLongPress`'s pointer handlers onto an `interactive` design-system `Card` needed `Card.jsx` itself to change: its own hover/press state layer already defines `onPointerDown`/`onPointerUp`/`onPointerEnter`/`onPointerLeave`/`onPointerCancel`, and a caller's same-named handlers land in `...rest`, which is spread *last* — silently overriding Card's own, killing its press feedback. `Card` now destructures those five by name and calls both the caller's handler and its own internal state update, so `interactive` and an external gesture hook compose instead of one clobbering the other.
 - **Haptic feedback fires on every write action across all three tabs, not just Shopping.** `haptic()` (gated by the `ph_haptics` per-device setting, so nothing new to configure) already fired on Shopping's add/toggle/important/swipe-commit/long-press/ping/mark-all-bought; `MealsTab.jsx`'s `savePlanDay`/`deletePlanDay` and `StorageTab.jsx`'s box-save-or-delete (`BoxEditModal`'s shared `onSaved` callback covers both) and QR-scan-recognized (`QrScanModal`'s `onFound`) now fire it too. Matches the rest of the app's convention of firing immediately when the action is initiated (optimistic), not gated on the network round-trip succeeding.
 
+### Interaction polish (UX-tips pass, 1.77.0)
+
+Six rules from a UX-tips review, each one place in code so a new screen gets them for free. All motion respects `useMotionConfig().shouldAnimate` (off under reduced motion and "classic").
+
+- **Confirm pulse.** `Button`'s primary variant (`pulse` prop, default on for primary) and `Fab` (`pulseSignal`, bumped by `FabMenu` after a menu action) play the `ph-pulse` ring from `motion.css`. Pass `pulse={false}` for a primary button that isn't a confirm.
+- **Grow from the tapped card.** Mark a tappable card `data-expand-origin`; `src/lib/expandOrigin.js` records its rect on every pointer-down (a tap elsewhere clears it, max age 2.5s, `peekExpandOrigin` never consumes since StrictMode double-renders), and `Sheet.jsx` animates from that rect on open and back into it on close (Web Animations API; falls back to the normal CSS enter/exit if the card is gone). Marked today: `ItemCard`, Meals `DayCard`, Storage `BoxCard`.
+- **Staged popups.** The `Sheet` scrim blurs the page (3px) and focus-trap's `initialFocus` prefers `[data-autofocus]`, then the first tabbable. Put `data-autofocus` only on the primary field of a *create* flow (it opens the keyboard on phones): new meal, new box.
+- **Fewer choices.** `FabMenu` takes `primaryCount` + `moreLabel`: with more than `primaryCount + 1` actions only the first `primaryCount` show and the rest sit behind "More" (a menu one over the limit shows all). The Shopping FAB passes `primaryCount={3}`.
+- **Targets.** `Button` md/lg have 44/48px minimum heights and `.modal .actions button` is 48px.
+- **Instant paint.** Storage hydrates from `ph_cache_storage_boxes_v1` like Shopping and Meals do. Deliberately *not* done: any animation-frequency fade (a "less animation the more you use it" rule was rejected for the celebration).
+
 ### Responsive layout (TODO #6)
 
 Two layouts: **compact** (phone/tablet, the original mobile-first design) and **desktop** (>= 1024px). The desktop one is a real layout, not a wider column — the bottom tab bar becomes a full-height 232px left rail, the content column widens to 960px, and every modal becomes a centered dialog instead of a bottom sheet.

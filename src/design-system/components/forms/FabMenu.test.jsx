@@ -23,4 +23,27 @@ describe("FabMenu", () => {
 
     expect(action.tabIndex).toBe(-1);
   });
+
+  // Hick's law: more than primaryCount + 1 actions fold behind "More".
+  it("folds extra actions behind More, and reveals them on tap", () => {
+    const acts = ["A", "B", "C", "D", "E"].map((label) => ({ icon: "plus", label, onClick: vi.fn() }));
+    const { getByLabelText, queryByRole, getByRole } = render(
+      <FabMenu label="Open" actions={acts} primaryCount={3} moreLabel="More" />
+    );
+    fireEvent.click(getByLabelText("Open"));
+    expect(queryByRole("menuitem", { name: "C" })).not.toBeNull();
+    expect(queryByRole("menuitem", { name: "D" })).toBeNull();
+    fireEvent.click(getByRole("menuitem", { name: "More" }));
+    expect(queryByRole("menuitem", { name: "More" })).toBeNull();
+    fireEvent.click(getByRole("menuitem", { name: "E" }));
+    expect(acts[4].onClick).toHaveBeenCalled();
+  });
+
+  it("shows everything when only one action would be hidden", () => {
+    const acts = ["A", "B", "C", "D"].map((label) => ({ icon: "plus", label, onClick: vi.fn() }));
+    const { getByLabelText, queryByRole } = render(<FabMenu label="Open" actions={acts} primaryCount={3} />);
+    fireEvent.click(getByLabelText("Open"));
+    expect(queryByRole("menuitem", { name: "D" })).not.toBeNull();
+    expect(queryByRole("menuitem", { name: "More" })).toBeNull();
+  });
 });

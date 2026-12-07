@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.77.0] — 2026-12-07
+
+### Changed
+- **The app now feels quicker and clearer to use, with six small touches.** Confirm buttons (Save, Add, Confirm) give a short pulse when you tap them; a card you tap (an item, a meal day, a storage box) now grows into its editor and shrinks back when you close it; popups blur the page behind them and put the cursor in the name field when you are making something new; the "+" menu on the shopping list shows three actions and tucks the rest behind "More"; buttons and the confirm row in popups are never smaller than a comfortable thumb target; and the Storage tab opens instantly with your last-seen boxes while it refreshes. All of it is skipped under reduce-motion or the calm "classic" look. (`Button`'s primary variant and `Fab` play the `ph-pulse` ring; `Sheet.jsx` animates from the pointer-down rect that `src/lib/expandOrigin.js` records for any `data-expand-origin` card, adds a 3px scrim blur and an `initialFocus` that prefers `[data-autofocus]`; `FabMenu` takes `primaryCount`/`moreLabel` and folds the rest behind a "More" item; `StorageTab` hydrates from `ph_cache_storage_boxes_v1`, cleared on logout with the other `ph_cache_*` keys.)
+
 ## [1.76.1] — 2026-12-07
 
 ### Fixed

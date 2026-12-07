@@ -140,6 +140,7 @@ export const nb = {
   "savedLists.confirmDelete.confirmLabel": "Slett",
   "savedLists.toast.added": { one: "La til {count} vare fra {name}", other: "La til {count} varer fra {name}" },
   "shoppingList.fab.notifyHousehold": "Varsle husstanden",
+  "shoppingList.fab.more": "Mer",
   "shoppingList.fab.markAllBought": "Merk alle som handlet",
   "shoppingList.toast.savedOffline": "Lagret – sendes når du er tilkoblet igjen",
   "shoppingList.toast.addFailed": "Kunne ikke legge til – sjekk nettforbindelsen",

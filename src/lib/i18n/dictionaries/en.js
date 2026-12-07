@@ -42,6 +42,7 @@ export const en = {
   "shoppingList.confirm.markAllBought.confirmLabel": "Mark all",
   "shoppingList.fab.label": "Add item",
   "shoppingList.fab.fromMealPlan": "From meal plan",
+  "shoppingList.fab.more": "More",
   "shoppingList.fab.savedLists": "From a saved list",
   "shoppingList.fab.suggestions": "Suggestions",
   "savedLists.title": "Saved lists",

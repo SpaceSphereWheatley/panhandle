@@ -410,7 +410,7 @@ main { padding: var(--content-gutter); max-width: var(--content-max-width); marg
   background: var(--surface-sunken); color: var(--text-primary); font-family: var(--font-sans);
 }
 .modal .actions { display: flex; gap: 8px; margin-top: 20px; }
-.modal .actions button { flex: 1; }
+.modal .actions button { flex: 1; min-height: 48px; } /* Fitts: a big, easy-to-hit confirm row */
 /* Desktop: full-bleed action buttons stretched across a 560px dialog are the
    second-biggest "phone app in a window" tell after the bottom sheet itself. */
 :root[data-layout="desktop"] .modal .actions { justify-content: flex-end; }

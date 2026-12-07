@@ -26,8 +26,17 @@ const FAB_RIGHT = 'var(--fab-right)';
  * Source: Panhandle Design System (README "Platform: Android web app" —
  * Material-influenced interaction patterns restyled with the brand tokens).
  */
-export function FabMenu({ icon = 'plus', label, actions = [], haptic }) {
+export function FabMenu({ icon = 'plus', label, actions = [], haptic, primaryCount, moreLabel = 'More' }) {
   const [open, setOpen] = React.useState(false);
+  const [showMore, setShowMore] = React.useState(false);
+  const [pulseSignal, setPulseSignal] = React.useState(0);
+  // Hick's law: with more than primaryCount + 1 actions, only the first
+  // primaryCount are shown; the rest sit behind one "More" item. A menu one
+  // action over the limit shows everything, since "More (1)" saves nothing.
+  const split = primaryCount != null && actions.length > primaryCount + 1;
+  const primary = split ? actions.slice(0, primaryCount) : actions;
+  const extras = split ? actions.slice(primaryCount) : [];
+  React.useEffect(() => { if (!open) setShowMore(false); }, [open]);
   const wrapperRef = React.useRef(null);
 
   const close = React.useCallback(() => setOpen(false), []);
@@ -55,6 +64,7 @@ export function FabMenu({ icon = 'plus', label, actions = [], haptic }) {
   function runAction(action) {
     haptic?.();
     setOpen(false);
+    setPulseSignal((n) => n + 1);
     action.onClick?.();
   }
 
@@ -107,7 +117,7 @@ export function FabMenu({ icon = 'plus', label, actions = [], haptic }) {
               pointerEvents: open ? 'auto' : 'none',
             }}
           >
-            {actions.map((action, i) => (
+            {primary.map((action, i) => (
               <FabMenuItem
                 key={action.label || i}
                 action={action}
@@ -117,11 +127,33 @@ export function FabMenu({ icon = 'plus', label, actions = [], haptic }) {
                 onRun={() => runAction(action)}
               />
             ))}
+            {split && !showMore ? (
+              <FabMenuItem
+                key="__more"
+                action={{ icon: 'dots-three', label: moreLabel }}
+                open={open}
+                delay={open ? primary.length * 40 : 0}
+                onRun={() => setShowMore(true)}
+              />
+            ) : null}
+            {split && showMore
+              ? extras.map((action, i) => (
+                  <FabMenuItem
+                    key={action.label || `x${i}`}
+                    action={action}
+                    open={open}
+                    entering
+                    delay={i * 40}
+                    onRun={() => runAction(action)}
+                  />
+                ))
+              : null}
           </div>
 
           <Fab
             icon={icon}
             active={open}
+            pulseSignal={pulseSignal}
             label={open ? 'Lukk meny' : label}
             onClick={toggle}
           />
@@ -131,7 +163,7 @@ export function FabMenu({ icon = 'plus', label, actions = [], haptic }) {
   );
 }
 
-function FabMenuItem({ action, open, delay, onRun }) {
+function FabMenuItem({ action, open, delay, onRun, entering = false }) {
   const [press, setPress] = React.useState(false);
   const { ripples, spawn } = useRipple();
 
@@ -169,6 +201,9 @@ function FabMenuItem({ action, open, delay, onRun }) {
         transition:
           'opacity var(--duration-base) var(--ease-out), transform var(--spring-duration) var(--ease-spring)',
         transitionDelay: `${delay}ms`,
+        // Revealed by "More" while the menu is already open: the open/close
+        // transition above has nothing to run from, so play an entrance.
+        ...(entering ? { animation: `ph-fabitem-in var(--spring-duration) var(--ease-spring) ${delay}ms both` } : null),
       }}
     >
       <span aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 'inherit', overflow: 'hidden' }}>

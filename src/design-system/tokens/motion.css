@@ -66,6 +66,22 @@
   to   { transform: scale(0.96); opacity: 0; }
 }
 
+/* Confirm pulse — one ring that grows off a button and fades, played once
+   after a confirming tap (Button's primary variant, the FAB after a menu
+   action). Not played under reduced motion / classic intensity (the callers
+   gate on useMotionConfig). */
+@keyframes ph-pulse {
+  0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent-primary) 55%, transparent); }
+  100% { box-shadow: 0 0 0 16px color-mix(in srgb, var(--accent-primary) 0%, transparent); }
+}
+.ph-pulse { animation: ph-pulse 520ms var(--ease-out); }
+
+/* A FabMenu item revealed by "More" while the menu is already open. */
+@keyframes ph-fabitem-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
 /* Android Material tap ripple — an expanding circle that fades as it grows.
    Spawned from the pointer-down point on Button / IconButton / Fab. */
 @keyframes ph-ripple {
