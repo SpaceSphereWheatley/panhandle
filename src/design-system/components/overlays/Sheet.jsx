@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import FocusTrap from 'focus-trap-react';
 import { motion, useMotionValue, useDragControls, animate } from 'framer-motion';
 import { useMotionConfig } from '../../../hooks/useMotionConfig.js';
+import { peekExpandOrigin, originTransform } from '../../../lib/expandOrigin.js';
 
 // Drag-to-dismiss commit thresholds — a downward drag past either wins,
 // matching the distance/velocity commit pattern used for ItemCard's swipe
@@ -17,6 +18,13 @@ const DISMISS_VELOCITY = 500;
 // still lets the caller unmount instead of leaving the sheet stuck forever.
 // Comfortably longer than --spring-duration (500ms).
 const EXIT_FALLBACK_MS = 650;
+
+// Grow-from-card timing (see lib/expandOrigin.js).
+const EXPAND_IN_MS = 320;
+const EXPAND_OUT_MS = 220;
+const EXPAND_EASE = 'cubic-bezier(0.2, 0.9, 0.3, 1)';
+const FIRST_FIELD = 'input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled])';
+const TABBABLE = 'button:not([disabled]), [href], ' + FIRST_FIELD + ', [tabindex]:not([tabindex="-1"])';
 
 // Locks background scroll while at least one sheet is open. A counter (not a
 // plain boolean) so a sheet opened from within another sheet doesn't have the
@@ -63,7 +71,12 @@ export function Sheet({ open = true, onClose, onExited, title, children, classNa
   const containerRef = React.useRef(null);
   const dragControls = useDragControls();
   const y = useMotionValue(0);
-  const { transition } = useMotionConfig();
+  const { transition, shouldAnimate } = useMotionConfig();
+  // The tapped card this sheet grows out of (null when opened some other way,
+  // or with motion off). A ref so StrictMode's double render can't lose it.
+  const originRef = useRef(undefined);
+  if (originRef.current === undefined) originRef.current = peekExpandOrigin() || null;
+  const origin = shouldAnimate ? originRef.current : null;
   const snapControlsRef = React.useRef(null);
   // Distinguishes a genuine drag from a tap-with-negligible-movement, so a
   // drag released back over the backdrop (e.g. dragging the pill upward,
@@ -143,6 +156,43 @@ export function Sheet({ open = true, onClose, onExited, title, children, classNa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, dragDismissed]);
 
+  // Enter: fly from the tapped card's box to the resting position.
+  React.useLayoutEffect(() => {
+    const el = containerRef.current;
+    if (!origin || !el || !el.animate) return undefined;
+    const { dx, dy, scale } = originTransform(origin.rect, el.getBoundingClientRect());
+    const anim = el.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, opacity: 0 },
+        { opacity: 1, offset: 0.4 },
+        { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+      ],
+      { duration: EXPAND_IN_MS, easing: EXPAND_EASE }
+    );
+    return () => anim.cancel();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Exit: shrink back into the card if it's still on screen, else the normal
+  // CSS dismissal below plays.
+  const exitToOrigin = !!origin && origin.el.isConnected;
+  useEffect(() => {
+    const el = containerRef.current;
+    if (open || dragDismissed || !exitToOrigin || !el || !el.animate) return undefined;
+    const { dx, dy, scale } = originTransform(origin.el.getBoundingClientRect(), el.getBoundingClientRect());
+    const anim = el.animate(
+      [
+        { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+        { opacity: 0, offset: 0.9 },
+        { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, opacity: 0 },
+      ],
+      { duration: EXPAND_OUT_MS, easing: EXPAND_EASE, fill: 'forwards' }
+    );
+    anim.onfinish = fireExited;
+    return () => anim.cancel();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, dragDismissed]);
+
   function handleContainerAnimationEnd(e) {
     // Ignore bubbled animationend events from descendants (e.g. a spinner)
     // and the drag-dismiss path, which completes via the promise above.
@@ -158,6 +208,9 @@ export function Sheet({ open = true, onClose, onExited, title, children, classNa
       position: 'fixed',
       inset: 0,
       background: 'rgba(43, 38, 33, 0.4)',
+      // Stage the focus: the page behind softens so the popup is the only sharp thing.
+      backdropFilter: shouldAnimate ? 'blur(3px)' : undefined,
+      WebkitBackdropFilter: shouldAnimate ? 'blur(3px)' : undefined,
       display: 'flex',
       // flex-end is what docks the sheet to the bottom edge; centering it is
       // the whole structural difference between the two placements.
@@ -196,7 +249,7 @@ export function Sheet({ open = true, onClose, onExited, title, children, classNa
           Escape worked, since Escape bypasses the trap entirely. */}
       <FocusTrap
         active={open}
-        focusTrapOptions={{ escapeDeactivates: false, clickOutsideDeactivates: false, allowOutsideClick: true, fallbackFocus: () => containerRef.current }}
+        focusTrapOptions={{ initialFocus: () => { const c = containerRef.current; return (c && (c.querySelector('[data-autofocus]') || c.querySelector(TABBABLE))) || c; }, escapeDeactivates: false, clickOutsideDeactivates: false, allowOutsideClick: true, fallbackFocus: () => containerRef.current }}
       >
         <Container
           ref={containerRef}
@@ -239,8 +292,8 @@ export function Sheet({ open = true, onClose, onExited, title, children, classNa
               ? { opacity: 0, transition: 'opacity var(--duration-base) var(--ease-out)' }
               : {
                 animation: open
-                  ? (isDialog ? 'ph-dialog-in var(--spring-duration) var(--ease-spring)' : 'ph-sheet-in var(--spring-duration) var(--ease-spring)')
-                  : (isDialog ? 'ph-dialog-out var(--spring-duration) var(--ease-spring) forwards' : 'ph-sheet-out var(--spring-duration) var(--ease-spring) forwards'),
+                  ? (origin ? 'none' : (isDialog ? 'ph-dialog-in var(--spring-duration) var(--ease-spring)' : 'ph-sheet-in var(--spring-duration) var(--ease-spring)'))
+                  : (exitToOrigin ? 'none' : (isDialog ? 'ph-dialog-out var(--spring-duration) var(--ease-spring) forwards' : 'ph-sheet-out var(--spring-duration) var(--ease-spring) forwards')),
               }),
             // Sheets can be triggered from anywhere in the tree (e.g. a
             // centered footer) — position: fixed detaches the sheet

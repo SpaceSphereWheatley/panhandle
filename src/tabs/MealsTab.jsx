@@ -274,6 +274,7 @@ function DayCard({ d, iso, p, isToday, responsible, respDash, muted, cozy, isAct
   return (
     <CardComponent
       {...motionProps}
+      data-expand-origin=""
       interactive={isActive}
       onClick={isActive ? openDay : undefined}
       {...(isActive ? longPress : {})}

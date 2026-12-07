@@ -1,5 +1,6 @@
 import React from 'react';
 import { BaseButton } from './BaseButton.jsx';
+import { useMotionConfig } from '../../../hooks/useMotionConfig.js';
 
 /**
  * Primary action button. Pill-shaped, terracotta fill by default.
@@ -17,7 +18,23 @@ export function Button({
   onClick,
   type = 'button',
   style: styleOverride,
+  // Confirm pulse: a primary button is a confirming action (Save, Add,
+  // Confirm), so by default it pulses once after a tap. Pass false to opt out.
+  pulse = variant === 'primary',
 }) {
+  const { shouldAnimate } = useMotionConfig();
+  const [pulsing, setPulsing] = React.useState(false);
+  const timerRef = React.useRef(null);
+  React.useEffect(() => () => clearTimeout(timerRef.current), []);
+  function handleClick(e) {
+    if (pulse && shouldAnimate && !disabled) {
+      setPulsing(true);
+      clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => setPulsing(false), 560);
+    }
+    onClick?.(e);
+  }
+
   const base = {
     fontFamily: 'var(--font-sans)',
     fontWeight: 'var(--weight-semibold)',
@@ -31,8 +48,9 @@ export function Button({
 
   const sizes = {
     sm: { fontSize: 'var(--text-xs)', padding: '8px 16px' },
-    md: { fontSize: 'var(--text-sm)', padding: '12px 22px' },
-    lg: { fontSize: 'var(--text-md)', padding: '15px 26px' },
+    // Fitts's law: md/lg never fall under the 44px minimum touch target.
+    md: { fontSize: 'var(--text-sm)', padding: '12px 22px', minHeight: 44 },
+    lg: { fontSize: 'var(--text-md)', padding: '15px 26px', minHeight: 48 },
   };
 
   const variants = {
@@ -98,7 +116,8 @@ export function Button({
     <BaseButton
       type={type}
       disabled={disabled}
-      onClick={onClick}
+      onClick={handleClick}
+      className={pulsing ? 'ph-pulse' : undefined}
       style={{ ...base, ...sizes[size], ...variants[variant], ...styleOverride }}
       hoverStyle={{ background: hoverBg[variant] }}
       pressStyle={{ background: pressBg[variant], transform: 'scale(var(--press-scale))' }}

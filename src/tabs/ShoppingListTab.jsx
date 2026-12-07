@@ -1190,17 +1190,11 @@ export function ShoppingListTab({ onSyncTick, onOffline, active }) {
       <FabMenu
         label={t("shoppingList.fab.label")}
         haptic={haptic}
+        // Hick's law: the three most-used actions show; the rest sit behind
+        // "More". Nearest the thumb first: suggestions, saved lists, mark all.
+        primaryCount={3}
+        moreLabel={t("shoppingList.fab.more")}
         actions={[
-          {
-            icon: "cooking-pot",
-            label: t("shoppingList.fab.fromMealPlan"),
-            onClick: () => setModal({ type: "weekIngredients" }),
-          },
-          {
-            icon: "list-checks",
-            label: t("shoppingList.fab.savedLists"),
-            onClick: () => setModal({ type: "savedLists" }),
-          },
           {
             icon: "sparkle",
             label: t("shoppingList.fab.suggestions"),
@@ -1208,9 +1202,9 @@ export function ShoppingListTab({ onSyncTick, onOffline, active }) {
             onClick: () => setModal({ type: "suggestions" }),
           },
           {
-            icon: "bell-ringing",
-            label: t("shoppingList.fab.notifyHousehold"),
-            onClick: pingHousehold,
+            icon: "list-checks",
+            label: t("shoppingList.fab.savedLists"),
+            onClick: () => setModal({ type: "savedLists" }),
           },
           // Only offered while there's something left to mark — an
           // all-bought list has nothing for this action to do.
@@ -1223,6 +1217,16 @@ export function ShoppingListTab({ onSyncTick, onOffline, active }) {
                 },
               ]
             : []),
+          {
+            icon: "cooking-pot",
+            label: t("shoppingList.fab.fromMealPlan"),
+            onClick: () => setModal({ type: "weekIngredients" }),
+          },
+          {
+            icon: "bell-ringing",
+            label: t("shoppingList.fab.notifyHousehold"),
+            onClick: pingHousehold,
+          },
         ]}
       />
 

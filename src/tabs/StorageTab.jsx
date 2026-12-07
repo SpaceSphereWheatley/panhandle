@@ -8,6 +8,7 @@ import { useLongPress } from "../hooks/useLongPress.js";
 import { api } from "../lib/api.js";
 import { apiErrorMessage } from "../lib/apiError.js";
 import { haptic } from "../lib/shoppingUtils.js";
+import { readCache, writeCache } from "../lib/localCache.js";
 import { formatBoxNumber, matchesQuery, groupByLocation } from "../lib/storageBoxes.js";
 import { BoxEditModal } from "../components/storage/BoxEditModal.jsx";
 import { QrScanModal } from "../components/storage/QrScanModal.jsx";
@@ -42,7 +43,7 @@ function BoxCard({ box, onClick, t, shouldAnimate, transition }) {
   // redundant with tap, not a replacement for it.
   const longPress = useLongPress(onClick);
   return (
-    <CardComponent interactive onClick={onClick} {...longPress} {...motionProps}>
+    <CardComponent interactive data-expand-origin="" onClick={onClick} {...longPress} {...motionProps}>
       <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
         <span
           aria-hidden="true"
@@ -123,17 +124,26 @@ function BoxCard({ box, onClick, t, shouldAnimate, transition }) {
  * an in-app camera scan (see `openBoxByNumber` below) — no intermediate
  * "is this the right one?" step (the scan itself is the confirmation, per
  * the doc), independent of whether the full box list has loaded yet. */
+// Last-known box list, so reopening the tab paints instantly (under the
+// Doherty threshold) and the fetch only refreshes it. Cleared on logout with
+// every other ph_cache_* entry.
+const BOXES_CACHE_KEY = "ph_cache_storage_boxes_v1";
+function cachedBoxes() {
+  const cached = readCache(BOXES_CACHE_KEY, null);
+  return Array.isArray(cached) ? cached : null;
+}
+
 export function StorageTab({ active, pendingBoxNumber, onConsumedPendingBoxNumber }) {
   const t = useTranslation();
   const toast = useToast();
   const { shouldAnimate, transition } = useMotionConfig();
-  const [boxes, setBoxes] = useState([]);
+  const [boxes, setBoxes] = useState(() => cachedBoxes() || []);
   const [loadedOnce, setLoadedOnce] = useState(false);
   // Distinct from `loadedOnce`, which only records that the fetch was
   // *started*. Without this the first render (boxes still []) fell straight
   // through to the empty state, so opening the tab flashed "no boxes yet"
   // before the real list arrived.
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(() => cachedBoxes() !== null);
   // A failed load must not render as "no boxes yet" — that's indistinguishable
   // from an actually-empty household and, if the toast below is missed, reads
   // as "your boxes are gone" for data people rely on being durable. Kept
@@ -151,6 +161,7 @@ export function StorageTab({ active, pendingBoxNumber, onConsumedPendingBoxNumbe
       const res = await api("/storage/boxes");
       if (Array.isArray(res)) {
         setBoxes(res);
+        writeCache(BOXES_CACHE_KEY, res);
         setLoadError(false);
       } else {
         // A reachable server that rejected the request (e.g. a 500) — same

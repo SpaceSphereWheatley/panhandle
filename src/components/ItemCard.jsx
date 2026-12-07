@@ -385,6 +385,7 @@ export function ItemCard({ item, resolving, evicting, onToggle, onToggleImportan
       padding={isGrid ? "none" : "sm"}
       role="button"
       tabIndex={0}
+      data-expand-origin=""
       aria-label={`${displayName}${item.important ? t("itemCard.importantSuffix") : ""}${item.bought ? t("itemCard.boughtSuffix") : ""}`}
       onClick={() => {
         if (swipeSuppressRef.current) return;

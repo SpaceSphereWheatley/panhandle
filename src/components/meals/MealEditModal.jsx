@@ -165,6 +165,7 @@ export function MealEditModal({ id, onClose, onSaved }) {
             <label htmlFor="meal-edit-name">{t("meals.edit.nameLabel")}</label>
             <Input
               id="meal-edit-name"
+              data-autofocus=""
               value={name}
               onChange={(e) => {
                 setName(e.target.value);

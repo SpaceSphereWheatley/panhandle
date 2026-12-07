@@ -1,6 +1,7 @@
 import React from 'react';
 import { usePressInteractions } from '../../lib/usePressInteractions.js';
 import { Ripples } from '../../lib/useRipple.jsx';
+import { useMotionConfig } from '../../../hooks/useMotionConfig.js';
 
 /**
  * Floating action button — the Android-style primary "add" action, pinned
@@ -11,8 +12,18 @@ import { Ripples } from '../../lib/useRipple.jsx';
  * morph rather than a hard glyph swap. Takes the Phosphor `icon` name.
  * Source: Panhandle Design System (README "Platform: Android web app").
  */
-export function Fab({ icon = 'plus', label, onClick, active = false }) {
+export function Fab({ icon = 'plus', label, onClick, active = false, pulseSignal = 0 }) {
   const { hover, press, ripples, handlers } = usePressInteractions();
+  const { shouldAnimate } = useMotionConfig();
+  // Pulses once each time `pulseSignal` increments (FabMenu bumps it after a
+  // menu action ran), as the confirmation that the action went through.
+  const [pulsing, setPulsing] = React.useState(false);
+  React.useEffect(() => {
+    if (!pulseSignal || !shouldAnimate) return undefined;
+    setPulsing(true);
+    const id = setTimeout(() => setPulsing(false), 560);
+    return () => clearTimeout(id);
+  }, [pulseSignal, shouldAnimate]);
 
   return (
     <button
@@ -20,6 +31,7 @@ export function Fab({ icon = 'plus', label, onClick, active = false }) {
       aria-label={label}
       aria-expanded={active || undefined}
       onClick={onClick}
+      className={pulsing ? 'ph-pulse' : undefined}
       {...handlers}
       style={{
         position: 'fixed',
