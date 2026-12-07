@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.76.0] — 2026-12-07
+
+### Changed
+- **Planned dinners are now kept for 6 months instead of two weeks, and you can choose how long.** Under Settings → Dinner duty, "How long to keep past dinners" offers 2 weeks, 1 month, 3 months, 6 months (the default) or 1 year, and the choice applies to the whole household. Your saved meals are never deleted, only old planned days. A new "Past dinners" link on the Meals tab opens a searchable list of earlier dinners, newest first and grouped by month, so you can look back over everything that's kept. (`PastDinnersModal.jsx` reads `GET /plan` for the last year; the week pager itself is unchanged. Migration `0037_plan_history_days.sql` adds `notification_settings.plan_history_days`, default 180; `GET`/`POST /notification-settings` now carry it, with each field optional on POST; `GET /plan`'s pruning uses it instead of the hard-coded 14 days; the allowed options live in `shared/planHistory.js`.)
+
+## [1.75.2] — 2026-12-04
+
+### Fixed
+- **Holding an item to open its editor no longer leaves a frame stuck around the item afterwards.** The frame (and a block on scrolling the page) belonged to the hold-then-swipe quantity gesture, which switched on slightly before the editor opened and never switched off because the editor took the finger release. Opening the editor now ends that gesture first. (`useQtyScrub` returns a `cancel()` that `ItemCard.jsx` calls from the long-press callback.)
+
 ## [1.75.1] — 2026-12-02
 
 ### Fixed

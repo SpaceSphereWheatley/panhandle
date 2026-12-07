@@ -92,7 +92,7 @@ async function runHttpTests(BASE) {
   const defaultsRes = await fetch(`${BASE}/notification-settings`, { headers: authA });
   assert.equal(defaultsRes.status, 200);
   const defaults = await defaultsRes.json();
-  assert.deepEqual(defaults, { stale_item_days: 7 }, "a list with no notification_settings row should see the stale-item default");
+  assert.deepEqual(defaults, { stale_item_days: 7, plan_history_days: 180 }, "a list with no notification_settings row should see the stale-item default");
 
   // ---- POST /notification-settings validates and persists stale_item_days ----
   const invalidDaysRes = await fetch(`${BASE}/notification-settings`, {
@@ -105,11 +105,27 @@ async function runHttpTests(BASE) {
   });
   assert.equal(saveRes.status, 200);
   const savedRes = await fetch(`${BASE}/notification-settings`, { headers: authA });
-  assert.deepEqual(await savedRes.json(), { stale_item_days: 3 });
+  assert.deepEqual(await savedRes.json(), { stale_item_days: 3, plan_history_days: 180 }, "saving only stale_item_days must leave the plan-history default alone");
+
+  // ---- plan_history_days: only the listed options, saved independently ----
+  const badHistoryRes = await fetch(`${BASE}/notification-settings`, {
+    method: "POST", headers: authA, body: JSON.stringify({ plan_history_days: 7 }),
+  });
+  assert.equal(badHistoryRes.status, 400, "a plan_history_days outside the allowed options should be rejected");
+  const emptyPostRes = await fetch(`${BASE}/notification-settings`, {
+    method: "POST", headers: authA, body: JSON.stringify({}),
+  });
+  assert.equal(emptyPostRes.status, 400, "a POST with neither field should be rejected");
+  const historyRes = await fetch(`${BASE}/notification-settings`, {
+    method: "POST", headers: authA, body: JSON.stringify({ plan_history_days: 30 }),
+  });
+  assert.equal(historyRes.status, 200);
+  const afterHistoryRes = await fetch(`${BASE}/notification-settings`, { headers: authA });
+  assert.deepEqual(await afterHistoryRes.json(), { stale_item_days: 3, plan_history_days: 30 }, "saving plan_history_days must leave stale_item_days alone");
 
   // ---- notification-settings is list-scoped, not global ----
   const otherListRes = await fetch(`${BASE}/notification-settings`, { headers: authB });
-  assert.deepEqual(await otherListRes.json(), { stale_item_days: 7 }, "another list's settings must be unaffected");
+  assert.deepEqual(await otherListRes.json(), { stale_item_days: 7, plan_history_days: 180 }, "another list's settings must be unaffected");
 
   console.log("  - notification-settings (stale_item_days) defaults, validation, persistence, and list-scoping all check out");
 

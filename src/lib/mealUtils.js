@@ -74,7 +74,7 @@ export function dayOfWeekMonFirst(date) {
 }
 
 // Navigable range: one week back (recent history) through several weeks
-// ahead for planning. The `/plan` read still prunes rows older than 14 days,
+// ahead for planning. The `/plan` read prunes rows older than the household's history setting (default 6 months),
 // which only affects past weeks.
 export const WEEK_MIN = -1;
 export const WEEK_MAX = 4;
