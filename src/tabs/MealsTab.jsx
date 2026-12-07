@@ -14,6 +14,7 @@ import { useMotionConfig } from "../hooks/useMotionConfig.js";
 import { useLongPress } from "../hooks/useLongPress.js";
 import { MealPlanModal } from "../components/meals/MealPlanModal.jsx";
 import { MealCatalogueBrowseModal } from "../components/meals/MealCatalogueBrowseModal.jsx";
+import { PastDinnersModal } from "../components/meals/PastDinnersModal.jsx";
 import { MealEditModal } from "../components/meals/MealEditModal.jsx";
 import { IngredientPickerModal } from "../components/meals/IngredientPickerModal.jsx";
 import { Avatar, FabMenu, IconButton, Skeleton, BaseButton, cardComponent } from "../design-system/index.js";
@@ -776,12 +777,20 @@ export function MealsTab({ onSyncTick, onOffline, active }) {
         </BaseButton>
       </div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10 }}>
-        <BaseButton
-          onClick={() => setModal({ type: "browse" })}
-          style={allMealsLinkStyle}
-        >
-          {t("meals.allMeals")} ›
-        </BaseButton>
+        <div style={{ display: "flex", gap: 16 }}>
+          <BaseButton
+            onClick={() => setModal({ type: "browse" })}
+            style={allMealsLinkStyle}
+          >
+            {t("meals.allMeals")} ›
+          </BaseButton>
+          <BaseButton
+            onClick={() => setModal({ type: "history" })}
+            style={allMealsLinkStyle}
+          >
+            {t("meals.history.link")} ›
+          </BaseButton>
+        </div>
         <BaseButton
           onClick={() => setDensity(density === "compact" ? "comfortable" : "compact")}
           aria-label={t(density === "compact" ? "meals.densityToggle.switchToComfortable" : "meals.densityToggle.switchToCompact")}
@@ -886,6 +895,7 @@ export function MealsTab({ onSyncTick, onOffline, active }) {
           onOpenIngredientPicker={(ingredients, iso) => setModal({ type: "ingredients", ingredients, iso })}
         />
       )}
+      {modal?.type === "history" && <PastDinnersModal onClose={() => setModal(null)} />}
       {modal?.type === "browse" && (
         <MealCatalogueBrowseModal
           onClose={() => setModal(null)}
