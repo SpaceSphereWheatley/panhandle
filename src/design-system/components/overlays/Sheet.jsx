@@ -79,12 +79,6 @@ export function Sheet({ open = true, onClose, onExited, title, closeLabel, child
   // The tapped card this sheet grows out of (null when opened some other way,
   // or with motion off). A ref so StrictMode's double render can't lose it.
   const originRef = useRef(undefined);
-  // The element that had focus when the sheet opened, and whether it was
-  // showing a keyboard focus ring. focus-trap hands focus back to it on close;
-  // a script-driven focus() inherits :focus-visible from the sheet's own text
-  // field (always "visible"), so a card opened by touch would come back wearing
-  // the accent ring until something else took focus. See onPostDeactivate below.
-  const openerRef = useRef({ el: null, ring: false });
   if (originRef.current === undefined) originRef.current = peekExpandOrigin() || null;
   const origin = shouldAnimate ? originRef.current : null;
   const snapControlsRef = React.useRef(null);
@@ -259,7 +253,7 @@ export function Sheet({ open = true, onClose, onExited, title, closeLabel, child
           Escape worked, since Escape bypasses the trap entirely. */}
       <FocusTrap
         active={open}
-        focusTrapOptions={{ onActivate: () => { const el = document.activeElement; let ring = false; try { ring = !!el && el !== document.body && el.matches(':focus-visible'); } catch { ring = true; } openerRef.current = { el, ring }; }, onPostDeactivate: () => { const { el, ring } = openerRef.current; openerRef.current = { el: null, ring: false }; if (!ring && el && el !== document.body && document.activeElement === el) el.blur(); }, initialFocus: () => { const c = containerRef.current; return (c && c.querySelector('[data-autofocus]')) || c; }, escapeDeactivates: false, clickOutsideDeactivates: false, allowOutsideClick: true, fallbackFocus: () => containerRef.current }}
+        focusTrapOptions={{ initialFocus: () => { const c = containerRef.current; return (c && c.querySelector('[data-autofocus]')) || c; }, escapeDeactivates: false, clickOutsideDeactivates: false, allowOutsideClick: true, fallbackFocus: () => containerRef.current }}
       >
         <Container
           ref={containerRef}
