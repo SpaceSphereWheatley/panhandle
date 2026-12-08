@@ -409,9 +409,27 @@ export function ItemCard({ item, resolving, evicting, onToggle, onToggleImportan
         userSelect: "none",
         ...(isGrid ? { padding: "16px 10px" } : null),
         ...(resolving || evicting ? { pointerEvents: "none" } : null),
-        ...(scrub ? { boxShadow: "0 0 0 2px var(--accent-primary)", userSelect: "none", WebkitTouchCallout: "none" } : null),
+        WebkitTouchCallout: "none",
       }}
     >
+      {scrub ? (
+        // The "armed" frame is its own element, not a boxShadow on the card
+        // itself: the card is a Framer Motion node with `layout`, which keeps a
+        // style key's last value when the key later disappears from `style`, so
+        // a boxShadow set while scrubbing never went away (it stayed on every
+        // item that had been held). An overlay simply unmounts.
+        <span
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            inset: 0,
+            borderRadius: "inherit",
+            boxShadow: "inset 0 0 0 2px var(--accent-primary)",
+            pointerEvents: "none",
+            zIndex: 2,
+          }}
+        />
+      ) : null}
       {scrub ? (
         // Live quantity bubble while a hold-then-swipe is in progress. Purely
         // visual (aria-hidden, pointer-events none) — the keyboard/screen-reader
