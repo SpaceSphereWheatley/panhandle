@@ -63,11 +63,12 @@ export function PastDinnersModal({ onClose }) {
   }, [rows, filter, lang]);
 
   return (
-    <Modal onClose={onClose} title={t("meals.history.title")}>
+    <Modal onClose={onClose} title={t("meals.history.title")} closeLabel={t("common.close")}>
       {() => (
         <>
           <input
             placeholder={t("meals.browse.searchPlaceholder")}
+            aria-label={t("meals.browse.searchPlaceholder")}
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
           />
@@ -79,36 +80,33 @@ export function PastDinnersModal({ onClose }) {
             ) : (
               groups.map((g) => (
                 <div key={g.key}>
-                  <div style={{ margin: "12px 0 4px", fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--text-tertiary)", textTransform: "capitalize" }}>
-                    {g.label}
-                  </div>
-                  {g.rows.map((r) => (
-                    <div
-                      key={r.plan_date}
-                      style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderBottom: "1px solid var(--border-default)" }}
-                    >
-                      <span style={{ flex: "0 0 auto", minWidth: 84, fontSize: "var(--text-sm)", color: "var(--text-secondary)" }}>
-                        {new Date(`${r.plan_date}T12:00:00`).toLocaleDateString(dateLocale(lang), { weekday: "short", day: "numeric", month: "short" })}
-                      </span>
-                      <span style={{ flex: 1, minWidth: 0 }}>
-                        <span style={{ display: "block", fontWeight: 600, color: "var(--text-primary)" }}>{r.meal_name}</span>
-                        {r.responsible && (
-                          <span style={{ display: "block", fontSize: "var(--text-xs)", color: "var(--text-tertiary)" }}>
-                            {nameFor(r.responsible) || r.responsible}
+                  <div className="meal-browse-group">{g.label}</div>
+                  {/* Same row as "Alle måltider": name on top, details under it,
+                      optional action on the right. */}
+                  {g.rows.map((r) => {
+                    const day = new Date(`${r.plan_date}T12:00:00`).toLocaleDateString(dateLocale(lang), { weekday: "short", day: "numeric", month: "short" });
+                    const who = r.responsible ? nameFor(r.responsible) || r.responsible : "";
+                    return (
+                      <div className={`meal-browse-row${r.recipe_url ? "" : " no-action"}`} key={r.plan_date}>
+                        <span className="info">
+                          <span className="name">{r.meal_name}</span>
+                          <span className="stats">
+                            {day.charAt(0).toUpperCase() + day.slice(1)}
+                            {who ? ` · ${who}` : ""}
                           </span>
+                        </span>
+                        {r.recipe_url && (
+                          <IconButton
+                            icon="link"
+                            size="md"
+                            variant="subtle"
+                            label={t("meals.day.aria.openRecipe", { meal: r.meal_name })}
+                            onClick={() => openRecipe(r.recipe_url)}
+                          />
                         )}
-                      </span>
-                      {r.recipe_url && (
-                        <IconButton
-                          icon="link"
-                          size="sm"
-                          variant="subtle"
-                          label={t("meals.day.aria.openRecipe", { meal: r.meal_name })}
-                          onClick={() => openRecipe(r.recipe_url)}
-                        />
-                      )}
-                    </div>
-                  ))}
+                      </div>
+                    );
+                  })}
                 </div>
               ))
             )}

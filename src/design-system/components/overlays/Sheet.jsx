@@ -3,6 +3,7 @@ import FocusTrap from 'focus-trap-react';
 import { motion, useMotionValue, useDragControls, animate } from 'framer-motion';
 import { useMotionConfig } from '../../../hooks/useMotionConfig.js';
 import { peekExpandOrigin, originTransform } from '../../../lib/expandOrigin.js';
+import { IconButton } from '../forms/IconButton.jsx';
 
 // Drag-to-dismiss commit thresholds — a downward drag past either wins,
 // matching the distance/velocity commit pattern used for ItemCard's swipe
@@ -23,8 +24,11 @@ const EXIT_FALLBACK_MS = 650;
 const EXPAND_IN_MS = 320;
 const EXPAND_OUT_MS = 220;
 const EXPAND_EASE = 'cubic-bezier(0.2, 0.9, 0.3, 1)';
-const FIRST_FIELD = 'input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled])';
-const TABBABLE = 'button:not([disabled]), [href], ' + FIRST_FIELD + ', [tabindex]:not([tabindex="-1"])';
+// Initial focus goes to a `[data-autofocus]` element if the content marks
+// one (the primary field of a create flow), else to the sheet itself. It
+// used to fall back to the first tabbable element, which in an edit or
+// browse modal was usually a text field: on a phone that opened the keyboard
+// over half the sheet, and an edit field opened with its text selected.
 
 // Locks background scroll while at least one sheet is open. A counter (not a
 // plain boolean) so a sheet opened from within another sheet doesn't have the
@@ -65,7 +69,7 @@ function unlockBodyScroll() {
  * Modal.jsx) can hook the many pre-existing `.modal …` descendant selectors
  * in src/index.css (labels, inputs, selects, action rows) without every
  * modal's internal markup needing to move onto design-system components. */
-export function Sheet({ open = true, onClose, onExited, title, children, className, placement = 'sheet' }) {
+export function Sheet({ open = true, onClose, onExited, title, closeLabel, children, className, placement = 'sheet' }) {
   const isDialog = placement === 'dialog';
   const titleId = React.useId();
   const containerRef = React.useRef(null);
@@ -249,7 +253,7 @@ export function Sheet({ open = true, onClose, onExited, title, children, classNa
           Escape worked, since Escape bypasses the trap entirely. */}
       <FocusTrap
         active={open}
-        focusTrapOptions={{ initialFocus: () => { const c = containerRef.current; return (c && (c.querySelector('[data-autofocus]') || c.querySelector(TABBABLE))) || c; }, escapeDeactivates: false, clickOutsideDeactivates: false, allowOutsideClick: true, fallbackFocus: () => containerRef.current }}
+        focusTrapOptions={{ initialFocus: () => { const c = containerRef.current; return (c && c.querySelector('[data-autofocus]')) || c; }, escapeDeactivates: false, clickOutsideDeactivates: false, allowOutsideClick: true, fallbackFocus: () => containerRef.current }}
       >
         <Container
           ref={containerRef}
@@ -272,6 +276,7 @@ export function Sheet({ open = true, onClose, onExited, title, children, classNa
             onDragEnd: handleDragEnd,
           })}
           style={{
+            outline: 'none',
             background: 'var(--surface-card)',
             ...(isDialog
               ? { borderRadius: 'var(--radius-xl)' }
@@ -326,7 +331,12 @@ export function Sheet({ open = true, onClose, onExited, title, children, classNa
               <div style={{ width: 40, height: 4, background: 'var(--warm-300)', borderRadius: 2 }} />
             </div>
           )}
-          {title ? (
+          {title && closeLabel ? (
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, margin: '0 -8px 14px 0' }}>
+              <h2 id={titleId} style={{ fontFamily: 'var(--font-sans)', fontSize: 'var(--text-lg)', fontWeight: 700, margin: '8px 0 0', color: 'var(--text-primary)' }}>{title}</h2>
+              <IconButton icon="x" size="md" label={closeLabel} onClick={() => onClose && onClose()} style={{ flexShrink: 0 }} />
+            </div>
+          ) : title ? (
             <h2 id={titleId} style={{ fontFamily: 'var(--font-sans)', fontSize: 'var(--text-lg)', fontWeight: 700, margin: '0 0 14px', color: 'var(--text-primary)' }}>{title}</h2>
           ) : null}
           {children}

@@ -39,6 +39,10 @@ export const Input = React.forwardRef(function Input(
           border: 'none',
           outline: 'none',
           background: 'transparent',
+          // The wrapper owns the padding. Without this, `.modal input`'s
+          // own padding landed on this inner field as well, making every
+          // Input in a modal ~70px tall next to ~48px selects.
+          padding: 0,
           fontFamily: 'var(--font-sans)',
           fontSize: 'var(--text-md)',
           color: 'var(--text-primary)',

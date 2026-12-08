@@ -23,7 +23,7 @@ import { useIsDesktop } from "../hooks/useIsDesktop.js";
 let modalStack = [];
 let historyEntryPushed = false;
 
-export function Modal({ onClose, title, children }) {
+export function Modal({ onClose, title, closeLabel, children }) {
   const closedByPopRef = useRef(false);
   // Stable per-instance identity for the top-of-stack check in the effect
   // below — a plain object so reference equality (not value equality) is
@@ -115,7 +115,7 @@ export function Modal({ onClose, title, children }) {
   }, []);
 
   return (
-    <Sheet open={open} onClose={() => requestClose()} onExited={handleExited} title={title} className="modal" placement={isDesktop ? "dialog" : "sheet"}>
+    <Sheet open={open} onClose={() => requestClose()} onExited={handleExited} title={title} closeLabel={closeLabel} className="modal" placement={isDesktop ? "dialog" : "sheet"}>
       {typeof children === "function" ? children(requestClose) : children}
     </Sheet>
   );
