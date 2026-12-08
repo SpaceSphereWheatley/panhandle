@@ -38,11 +38,18 @@ export function MealCatalogueBrowseModal({ onClose, onOpenEdit, onPlanAgain }) {
   }, [meals, filter, labelFilter]);
 
   return (
-    <Modal onClose={onClose} title={t("meals.allMeals")}>
-      {(requestClose) => (
+    <Modal onClose={onClose} title={t("meals.allMeals")} closeLabel={t("common.close")}>
+      {() => (
         <>
-          <button className="meal-browse-add" onClick={() => onOpenEdit(null)}>+ {t("meals.fab.newMeal")}</button>
-          <input placeholder={t("meals.browse.searchPlaceholder")} value={filter} onChange={(e) => setFilter(e.target.value)} />
+          <Button variant="outline" icon="plus" pulse={false} onClick={() => onOpenEdit(null)} style={{ width: "100%", marginBottom: 12 }}>
+            {t("meals.fab.newMeal")}
+          </Button>
+          <input
+            placeholder={t("meals.browse.searchPlaceholder")}
+            aria-label={t("meals.browse.searchPlaceholder")}
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          />
           {labels.length > 0 && (
             <select value={labelFilter} onChange={(e) => setLabelFilter(e.target.value)} id="mealBrowseLabelSelect">
               <option value="">{t("meals.browse.allLabels")}</option>
@@ -62,15 +69,21 @@ export function MealCatalogueBrowseModal({ onClose, onOpenEdit, onPlanAgain }) {
               rows.map((m) => {
                 const count = parseIngredients(m.ingredients).length;
                 const labels = parseIngredients(m.labels);
-                const last = m.last_planned
-                  ? new Date(m.last_planned).toLocaleDateString(dateLocale(lang), { day: "numeric", month: "short", year: "numeric" })
-                  : t("meals.browse.never");
+                // A meal never planned gets one plain line, not
+                // "0× planned · last Never · 0 ingredients".
+                const stats = m.times_planned > 0 && m.last_planned
+                  ? t("meals.browse.stats", {
+                      planned: m.times_planned,
+                      last: new Date(m.last_planned).toLocaleDateString(dateLocale(lang), { day: "numeric", month: "short", year: "numeric" }),
+                      ingredients: count,
+                    })
+                  : t("meals.browse.neverPlanned");
                 return (
                   <div className="meal-browse-row" key={m.id}>
                     <button type="button" className="meal-browse-row-main" onClick={() => onOpenEdit(m.id)}>
                       <span className="info">
                         <span className="name">{m.name}</span>
-                        <span className="stats">{t("meals.browse.stats", { planned: m.times_planned, last, ingredients: count })}</span>
+                        <span className="stats">{stats}</span>
                         {labels.length > 0 && (
                           <span className="labels">
                             {labels.map((l) => (
@@ -91,9 +104,6 @@ export function MealCatalogueBrowseModal({ onClose, onOpenEdit, onPlanAgain }) {
                 );
               })
             )}
-          </div>
-          <div className="actions">
-            <Button variant="primary" onClick={() => requestClose()}>{t("common.close")}</Button>
           </div>
         </>
       )}

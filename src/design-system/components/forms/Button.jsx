@@ -78,6 +78,12 @@ export function Button({
       color: 'var(--status-danger)',
       border: '1.5px solid var(--status-danger)',
     },
+    // Quiet destructive action at the foot of an edit modal: red text, no
+    // border. Paired with `ghost` for removals that can be undone.
+    'danger-ghost': {
+      background: 'transparent',
+      color: 'var(--status-danger)',
+    },
   };
 
   const hoverBg = {
@@ -86,6 +92,7 @@ export function Button({
     outline: 'var(--surface-sunken)',
     ghost: 'var(--surface-sunken)',
     danger: 'var(--status-danger-subtle)',
+    'danger-ghost': 'var(--status-danger-subtle)',
   };
   const pressBg = {
     primary: 'var(--accent-primary-press)',
@@ -93,13 +100,14 @@ export function Button({
     outline: 'var(--surface-sunken)',
     ghost: 'var(--surface-sunken)',
     danger: 'var(--status-danger-subtle)',
+    'danger-ghost': 'var(--status-danger-subtle)',
   };
 
   // Ink-tinted ripple on light/outline/ghost/danger surfaces, light ripple on solid fills.
   const rippleTint =
     variant === 'primary' || variant === 'secondary'
       ? 'rgba(255,255,255,0.35)'
-      : variant === 'danger'
+      : variant === 'danger' || variant === 'danger-ghost'
         ? 'rgba(178,59,59,0.20)'
         : 'rgba(43,38,33,0.12)';
 
@@ -108,7 +116,7 @@ export function Button({
   const stateLayerColor =
     variant === 'primary' || variant === 'secondary'
       ? 'var(--md-on-primary)'
-      : variant === 'danger'
+      : variant === 'danger' || variant === 'danger-ghost'
         ? 'var(--status-danger)'
         : 'var(--md-on-surface)';
 

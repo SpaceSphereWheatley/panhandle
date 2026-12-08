@@ -12,7 +12,8 @@ import { useListUsers } from "../../context/ListUsersContext.jsx";
 import { useRecurring } from "../../context/RecurringContext.jsx";
 import { useToast } from "../../context/ToastContext.jsx";
 import { useConfirm } from "../../context/ConfirmContext.jsx";
-import { useTranslation } from "../../context/LanguageContext.jsx";
+import { useLanguage, useTranslation } from "../../context/LanguageContext.jsx";
+import { dateLocale } from "../../lib/i18n/dateLocale.js";
 
 // Plans/edits a single day: meal name (with a dropdown of known meals),
 // ingredients, and a responsible person (list member, or free-text "Other").
@@ -22,6 +23,7 @@ export function MealPlanModal({ iso, onClose, onSavePlan, onDeletePlanDay, onOpe
   const toast = useToast();
   const confirm = useConfirm();
   const t = useTranslation();
+  const { lang } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [mealCatalogue, setMealCatalogue] = useState([]);
   const [itemNames, setItemNames] = useState([]);
@@ -171,9 +173,22 @@ export function MealPlanModal({ iso, onClose, onSavePlan, onDeletePlanDay, onOpe
     onOpenIngredientPicker(ingredients, iso);
   }
 
+  // The title names the day being planned ("Tirsdag 8. desember"), with
+  // "Planlegg måltid" as a small line above it. Noon avoids a DST edge
+  // shifting the date.
+  const dayLabel = new Date(`${iso}T12:00:00`).toLocaleDateString(dateLocale(lang), { weekday: "long", day: "numeric", month: "long" });
+  const title = (
+    <>
+      <span style={{ display: "block", fontSize: "var(--text-xs)", fontWeight: 600, color: "var(--text-tertiary)", marginBottom: 2 }}>
+        {t("meals.plan.title")}
+      </span>
+      {dayLabel.charAt(0).toUpperCase() + dayLabel.slice(1)}
+    </>
+  );
+
   if (loading) {
     return (
-      <Modal onClose={onClose} title={t("meals.plan.title")}>
+      <Modal onClose={onClose} title={title}>
         {(requestClose) => {
           requestCloseRef.current = requestClose;
           return <LoadingState />;
@@ -185,11 +200,15 @@ export function MealPlanModal({ iso, onClose, onSavePlan, onDeletePlanDay, onOpe
   const dropdownMatches = mealCatalogue.filter((m) => mealNameMatches(m.name, mealName));
 
   return (
-    <Modal onClose={onClose} title={t("meals.plan.title")}>
+    <Modal onClose={onClose} title={title}>
       {(requestClose) => {
         requestCloseRef.current = requestClose;
         return (
           <>
+            {/* Two groups: what is set for this day (meal, who cooks), then
+                what belongs to the meal itself and is shared by every day
+                it is planned on (ingredients, recipe). */}
+            <div className="modal-section-title">{t("meals.plan.sectionDay")}</div>
             {suggestions.length > 0 && (
               <>
                 <label>{t("meals.plan.suggestionsLabel")}</label>
@@ -239,6 +258,42 @@ export function MealPlanModal({ iso, onClose, onSavePlan, onDeletePlanDay, onOpe
                 )}
               </div>
             </div>
+            <label htmlFor="meal-plan-resp">{t("meals.responsibleLabel")}</label>
+            <select id="meal-plan-resp" value={respSelect} onChange={(e) => setRespSelect(e.target.value)}>
+              <option value="">{t("meals.responsible.none")}</option>
+              {people.map((p) => (
+                <option value={p} key={p}>{nameFor(p)}</option>
+              ))}
+              <option value="__other__">{t("meals.responsible.other")}</option>
+            </select>
+            {respSelect === "__other__" && (
+              <Input
+                type="text"
+                aria-label={t("meals.responsible.describeAria")}
+                placeholder={t("meals.responsible.describePlaceholder")}
+                style={{ marginTop: 8 }}
+                value={respOther}
+                onChange={(e) => setRespOther(e.target.value)}
+              />
+            )}
+
+            <div className="modal-divider" style={{ marginTop: 20 }} />
+            <div className="modal-section-title" style={{ marginTop: 12 }}>
+              {mealName.trim() ? t("meals.plan.sectionMeal", { meal: mealName.trim() }) : t("meals.plan.sectionMealEmpty")}
+            </div>
+            <div className="modal-section-hint">{t("meals.plan.sectionMealHint")}</div>
+            <label htmlFor="meal-plan-ingredients">{t("meals.ingredientsLabel")}</label>
+            {/* `suggestions` stay canonical (untranslated) on purpose: a committed
+                token is *stored* in meal_catalogue.ingredients and later matched
+                back against item_catalogue by name (buildIngredientRows), so
+                offering an English name here would persist one. */}
+            <TokenInput
+              id="meal-plan-ingredients"
+              value={ingredients}
+              onChange={setIngredients}
+              suggestions={itemNames}
+              placeholder={t("meals.ingredientsPlaceholder")}
+            />
             <label htmlFor="meal-plan-recipe-url">{t("meals.recipeUrlLabel")}</label>
             <div style={{ display: "flex", gap: 8 }}>
               <Input
@@ -262,50 +317,20 @@ export function MealPlanModal({ iso, onClose, onSavePlan, onDeletePlanDay, onOpe
                 {t("meals.openRecipe")}
               </Button>
             </div>
-            <label htmlFor="meal-plan-ingredients">{t("meals.ingredientsLabel")}</label>
-            {/* `suggestions` stay canonical (untranslated) on purpose: a committed
-                token is *stored* in meal_catalogue.ingredients and later matched
-                back against item_catalogue by name (buildIngredientRows), so
-                offering an English name here would persist one. */}
-            <TokenInput
-              id="meal-plan-ingredients"
-              value={ingredients}
-              onChange={setIngredients}
-              suggestions={itemNames}
-              placeholder={t("meals.ingredientsPlaceholder")}
-            />
-            <div style={{ fontSize: 11, color: "var(--text-tertiary)", marginTop: 4 }}>
-              {t("meals.plan.ingredientsHint")}
-            </div>
-            <Button variant="outline" icon="shopping-cart-simple" disabled={busy} onClick={pickIngredients} style={{ width: "100%", marginTop: 10 }}>
+            <Button variant="outline" icon="shopping-cart-simple" disabled={busy} onClick={pickIngredients} style={{ width: "100%", marginTop: 12 }}>
               {t(addingIngredients ? "common.loading" : "meals.plan.addIngredientsToList")}
             </Button>
-            <label htmlFor="meal-plan-resp">{t("meals.responsibleLabel")}</label>
-            <select id="meal-plan-resp" value={respSelect} onChange={(e) => setRespSelect(e.target.value)}>
-              <option value="">{t("meals.responsible.none")}</option>
-              {people.map((p) => (
-                <option value={p} key={p}>{nameFor(p)}</option>
-              ))}
-              <option value="__other__">{t("meals.responsible.other")}</option>
-            </select>
-            {respSelect === "__other__" && (
-              <Input
-                type="text"
-                aria-label={t("meals.responsible.describeAria")}
-                placeholder={t("meals.responsible.describePlaceholder")}
-                style={{ marginTop: 8 }}
-                value={respOther}
-                onChange={(e) => setRespOther(e.target.value)}
-              />
-            )}
             <div className="actions">
               <Button variant="outline" disabled={busy} onClick={() => requestClose()}>{t("common.cancel")}</Button>
               <Button variant="primary" disabled={busy} onClick={savePlan}>{t(saving ? "common.loading" : "common.save")}</Button>
             </div>
             {(current.meal_name || current.responsible) && (
-              <Button variant="danger" icon="trash" disabled={busy} onClick={deletePlanDay} style={{ width: "100%", marginTop: 8 }}>
-                {t(deletingDay ? "common.loading" : "meals.plan.removeDay")}
-              </Button>
+              <>
+                <div className="modal-divider" />
+                <Button variant="ghost" icon="trash" disabled={busy} onClick={deletePlanDay} style={{ width: "100%" }}>
+                  {t(deletingDay ? "common.loading" : "meals.plan.removeDay")}
+                </Button>
+              </>
             )}
           </>
         );

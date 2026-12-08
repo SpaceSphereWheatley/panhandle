@@ -165,7 +165,7 @@ export function MealEditModal({ id, onClose, onSaved }) {
             <label htmlFor="meal-edit-name">{t("meals.edit.nameLabel")}</label>
             <Input
               id="meal-edit-name"
-              data-autofocus=""
+              data-autofocus={id ? undefined : ""}
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
@@ -224,9 +224,12 @@ export function MealEditModal({ id, onClose, onSaved }) {
               <Button variant="primary" disabled={busy} onClick={save}>{t(saving ? "common.loading" : "common.save")}</Button>
             </div>
             {id && (
-              <Button variant="danger" icon="trash" disabled={busy} onClick={deleteEntry} style={{ width: "100%", marginTop: 8 }}>
-                {t(deleting ? "common.loading" : "meals.edit.deleteFromCatalogue")}
-              </Button>
+              <>
+                <div className="modal-divider" />
+                <Button variant="danger-ghost" icon="trash" disabled={busy} onClick={deleteEntry} style={{ width: "100%" }}>
+                  {t(deleting ? "common.loading" : "meals.edit.deleteFromCatalogue")}
+                </Button>
+              </>
             )}
           </>
         );

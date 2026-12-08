@@ -203,14 +203,16 @@ export function ItemEditModal({ item, onClose, onSaved, onDeletedFromCatalogue }
               <Button variant="outline" disabled={busy} onClick={() => requestClose()}>{t("itemEdit.cancel")}</Button>
               <Button variant="primary" disabled={busy} onClick={save}>{t(saving ? "common.loading" : "itemEdit.save")}</Button>
             </div>
-            <Button variant="outline" icon="trash" disabled={busy} onClick={removeFromList} style={{ width: "100%", marginTop: 8 }}>
+            {/* Removal actions share one pattern across the edit modals: a
+                quiet full-width text button, grey when it can be undone,
+                red when it deletes for good. */}
+            <div className="modal-divider" />
+            <Button variant="ghost" icon="trash" disabled={busy} onClick={removeFromList} style={{ width: "100%" }}>
               {t(removing ? "common.loading" : "itemEdit.removeFromList")}
             </Button>
-            <div style={{ display: "flex", justifyContent: "center", marginTop: 8 }}>
-              <Button variant="danger" size="sm" disabled={busy} onClick={deleteFromCatalogue}>
-                {t(deletingCatalogue ? "common.loading" : "itemEdit.forgetCompletely")}
-              </Button>
-            </div>
+            <Button variant="danger-ghost" icon="trash" disabled={busy} onClick={deleteFromCatalogue} style={{ width: "100%" }}>
+              {t(deletingCatalogue ? "common.loading" : "itemEdit.forgetCompletely")}
+            </Button>
             <div className="meta" style={{ marginTop: 12, textAlign: "center" }}>
               {t(latestActionKey, { name: nameFor(latestActionBy), date: formatActionDate(latestActionAt, lang) })}
             </div>
