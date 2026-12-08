@@ -191,9 +191,12 @@ export function BoxEditModal({ box, claimNumber, existingLocations, onClose, onS
               <Button variant="primary" disabled={busy} onClick={save}>{t(saving ? "common.loading" : "common.save")}</Button>
             </div>
             {box && (
-              <Button variant="danger" icon="trash" disabled={busy} onClick={deleteBox} style={{ width: "100%", marginTop: 8 }}>
-                {t(deleting ? "common.loading" : "storage.edit.deleteBox")}
-              </Button>
+              <>
+                <div className="modal-divider" />
+                <Button variant="danger-ghost" icon="trash" disabled={busy} onClick={deleteBox} style={{ width: "100%" }}>
+                  {t(deleting ? "common.loading" : "storage.edit.deleteBox")}
+                </Button>
+              </>
             )}
           </>
         );

@@ -205,11 +205,12 @@ export function SavedListsModal({ onClose, onAdded }) {
                 </Button>
               </div>
               {view.template && (
-                <div style={{ display: "flex", justifyContent: "center", marginTop: 8 }}>
-                  <Button variant="danger" size="sm" disabled={busy} onClick={remove}>
+                <>
+                  <div className="modal-divider" />
+                  <Button variant="danger-ghost" icon="trash" disabled={busy} onClick={remove} style={{ width: "100%" }}>
                     {t("savedLists.delete")}
                   </Button>
-                </div>
+                </>
               )}
             </>
           );
