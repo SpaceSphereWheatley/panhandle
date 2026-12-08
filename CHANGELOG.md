@@ -1,9 +1,14 @@
 # Changelog
 
-## [1.77.1] — 2026-12-08
+## [1.77.2] — 2026-12-08
 
 ### Changed
 - **The item, meal-plan, "All meals" and "Past dinners" popups now look and behave alike, and are easier to use.** Every text field is the same height; editing something no longer pops up the keyboard with the text selected; planning a meal shows which day you are planning and splits "This day" (meal, who cooks) from what belongs to the meal itself (ingredients, recipe); "All meals" no longer runs the meal name into its stats; both meal lists use the same rows and close with an X; and removing something is a quiet text button at the bottom, red only when it deletes for good. (The design-system `Input`'s inner field picked up `.modal input`'s padding as well as its wrapper's, making it ~70px tall; it now sets `padding: 0`. `Sheet`'s initial focus goes to `[data-autofocus]` or the sheet itself, no longer the first tabbable field, and it takes an optional `closeLabel` that draws an X beside the title, passed through `Modal`. `MealEditModal` only autofocuses its name field for a new meal. `Button` gains a `danger-ghost` variant. `.label-chip` uses the same tint as `.token-chip`; `PastDinnersModal` reuses `.meal-browse-row`; `.meal-browse-add` is replaced by an outline `Button`. A never-planned meal shows "Not planned yet".)
+
+## [1.77.1] — 2026-12-08
+
+### Fixed
+- **A coloured frame no longer stays around an item after you close its editor.** When a popup closed, the app handed focus back to the item you had opened, and the browser drew its keyboard-focus frame around it even though you had used touch. Now the frame only comes back if the popup was opened with the keyboard. (`Sheet.jsx` records the opener and whether it showed `:focus-visible` in focus-trap's `onActivate`, and in `onPostDeactivate` blurs it again if it didn't.)
 
 ## [1.77.0] — 2026-12-07
 
