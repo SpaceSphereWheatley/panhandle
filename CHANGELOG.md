@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.77.3] — 2026-12-08
+
+### Changed
+- **Deleting a storage box or a saved list now uses the same quiet red button as the rest of the app's popups.** It sits under a divider below Cancel/Save, so it is easy to find but hard to hit by mistake. (`BoxEditModal` and `SavedListsModal` switch from the red-outline `danger` Button to the full-width `danger-ghost` variant after a `.modal-divider`, matching 1.77.2's pattern.)
+
 ## [1.77.2] — 2026-12-08
 
 ### Changed
