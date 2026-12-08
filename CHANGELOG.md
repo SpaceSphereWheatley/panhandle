@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.77.1] — 2026-12-08
+
+### Fixed
+- **A coloured frame no longer stays around an item after you close its editor.** When a popup closed, the app handed focus back to the item you had opened, and the browser drew its keyboard-focus frame around it even though you had used touch. Now the frame only comes back if the popup was opened with the keyboard. (`Sheet.jsx` records the opener and whether it showed `:focus-visible` in focus-trap's `onActivate`, and in `onPostDeactivate` blurs it again if it didn't.)
+
 ## [1.77.0] — 2026-12-07
 
 ### Changed
