@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.77.4] — 2026-12-13
+
+### Fixed
+- **The app no longer goes down for the rest of the day when the shopping list has been left open for many hours.** Checking for "due soon" suggestions every few seconds used up the database's daily allowance, after which signing in and loading the list failed until midnight UTC. Suggestions are now checked only when something on the list changes, or every 15 minutes. (`useShoppingList`'s 7s poll refetched `GET /catalogue/suggestions?include=upcoming`, which reads the household's whole ~700-row catalogue, on every tick: about 385k D1 row reads an hour per open screen against the free tier's 5M a day. `loadList` now refetches it only when `suggestionsKey(list)` (item ids, bought state, repeat interval) changes, after 15 minutes, on tab activation, or when forced with `{ refreshSuggestions: true }` after a snooze/hide fails or is undone and after a hidden item is restored. Migration `0038_list_items_catalogue_index.sql` adds `idx_list_items_catalogue` on `list_items(catalogue_id, bought)` for the query's `NOT EXISTS` check.)
+
 ## [1.77.3] — 2026-12-08
 
 ### Changed
