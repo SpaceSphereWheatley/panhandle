@@ -1,5 +1,35 @@
 # Changelog
 
+## [1.77.4] — 2026-12-13
+
+### Fixed
+- **The app no longer goes down for the rest of the day when the shopping list has been left open for many hours.** Checking for "due soon" suggestions every few seconds used up the database's daily allowance, after which signing in and loading the list failed until midnight UTC. Suggestions are now checked only when something on the list changes, or every 15 minutes. (`useShoppingList`'s 7s poll refetched `GET /catalogue/suggestions?include=upcoming`, which reads the household's whole ~700-row catalogue, on every tick: about 385k D1 row reads an hour per open screen against the free tier's 5M a day. `loadList` now refetches it only when `suggestionsKey(list)` (item ids, bought state, repeat interval) changes, after 15 minutes, on tab activation, or when forced with `{ refreshSuggestions: true }` after a snooze/hide fails or is undone and after a hidden item is restored. Migration `0038_list_items_catalogue_index.sql` adds `idx_list_items_catalogue` on `list_items(catalogue_id, bought)` for the query's `NOT EXISTS` check.)
+
+## [1.77.3] — 2026-12-08
+
+### Changed
+- **Deleting a storage box or a saved list now uses the same quiet red button as the rest of the app's popups.** It sits under a divider below Cancel/Save, so it is easy to find but hard to hit by mistake. (`BoxEditModal` and `SavedListsModal` switch from the red-outline `danger` Button to the full-width `danger-ghost` variant after a `.modal-divider`, matching 1.77.2's pattern.)
+
+## [1.77.2] — 2026-12-08
+
+### Changed
+- **The item, meal-plan, "All meals" and "Past dinners" popups now look and behave alike, and are easier to use.** Every text field is the same height; editing something no longer pops up the keyboard with the text selected; planning a meal shows which day you are planning and splits "This day" (meal, who cooks) from what belongs to the meal itself (ingredients, recipe); "All meals" no longer runs the meal name into its stats; both meal lists use the same rows and close with an X; and removing something is a quiet text button at the bottom, red only when it deletes for good. (The design-system `Input`'s inner field picked up `.modal input`'s padding as well as its wrapper's, making it ~70px tall; it now sets `padding: 0`. `Sheet`'s initial focus goes to `[data-autofocus]` or the sheet itself, no longer the first tabbable field, and it takes an optional `closeLabel` that draws an X beside the title, passed through `Modal`. `MealEditModal` only autofocuses its name field for a new meal. `Button` gains a `danger-ghost` variant. `.label-chip` uses the same tint as `.token-chip`; `PastDinnersModal` reuses `.meal-browse-row`; `.meal-browse-add` is replaced by an outline `Button`. A never-planned meal shows "Not planned yet".)
+
+## [1.77.1] — 2026-12-08
+
+### Fixed
+- **A coloured frame no longer stays around an item after you hold it.** Holding an item (to open its editor, or to change its quantity by swiping) shows a frame while you hold, and that frame used to stay on the item afterwards, one more item each time you did it. It now disappears when you let go or close the editor. (The frame was a `boxShadow` on the card itself, and the card is a Framer Motion node with `layout`, which keeps the last value of a style key that later disappears from `style`; it is now a separate overlay element in `ItemCard.jsx` that simply unmounts.)
+
+## [1.77.0] — 2026-12-07
+
+### Changed
+- **The app now feels quicker and clearer to use, with six small touches.** Confirm buttons (Save, Add, Confirm) give a short pulse when you tap them; a card you tap (an item, a meal day, a storage box) now grows into its editor and shrinks back when you close it; popups blur the page behind them and put the cursor in the name field when you are making something new; the "+" menu on the shopping list shows three actions and tucks the rest behind "More"; buttons and the confirm row in popups are never smaller than a comfortable thumb target; and the Storage tab opens instantly with your last-seen boxes while it refreshes. All of it is skipped under reduce-motion or the calm "classic" look. (`Button`'s primary variant and `Fab` play the `ph-pulse` ring; `Sheet.jsx` animates from the pointer-down rect that `src/lib/expandOrigin.js` records for any `data-expand-origin` card, adds a 3px scrim blur and an `initialFocus` that prefers `[data-autofocus]`; `FabMenu` takes `primaryCount`/`moreLabel` and folds the rest behind a "More" item; `StorageTab` hydrates from `ph_cache_storage_boxes_v1`, cleared on logout with the other `ph_cache_*` keys.)
+
+## [1.76.1] — 2026-12-07
+
+### Fixed
+- **A frame no longer stays stuck around items after you change their quantity.** The frame belongs to the hold-then-swipe quantity gesture, which could miss the moment you let go (for example when you released a mouse button off the item) and then never switched off, so several items could keep it. The gesture now only starts for touch or pen, and it also ends when the release is heard anywhere on the page. (`useQtyScrub` ignores `pointerType === "mouse"` and, once armed, listens for `pointerup`/`pointercancel` on `window` as well as on the row.)
+
 ## [1.76.0] — 2026-12-07
 
 ### Changed

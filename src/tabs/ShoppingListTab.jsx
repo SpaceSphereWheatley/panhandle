@@ -390,12 +390,12 @@ export function ShoppingListTab({ onSyncTick, onOffline, active }) {
       const res = await api(`/catalogue/${it.id}/suggestion`, { method: "PATCH", body: JSON.stringify(body) });
       if (res?.error) {
         toast(apiErrorMessage(res, t), { error: true });
-        loadList();
+        loadList({ refreshSuggestions: true });
         return;
       }
     } catch {
       toast(t("shoppingList.toast.genericError"), { error: true });
-      loadList();
+      loadList({ refreshSuggestions: true });
       return;
     }
     toast(t(toastKey, { name }), {
@@ -405,7 +405,7 @@ export function ShoppingListTab({ onSyncTick, onOffline, active }) {
         } catch {
           toast(t("shoppingList.toast.genericError"), { error: true });
         }
-        loadList();
+        loadList({ refreshSuggestions: true });
       },
     });
   }
@@ -1261,7 +1261,7 @@ export function ShoppingListTab({ onSyncTick, onOffline, active }) {
           onAdd={(it) => addSuggestedItem(it)}
           onSnooze={snoozeSuggestion}
           onHide={hideSuggestion}
-          onRestored={loadList}
+          onRestored={() => loadList({ refreshSuggestions: true })}
           onClose={() => setModal(null)}
           onFocusAdd={focusAddInput}
         />

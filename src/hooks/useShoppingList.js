@@ -10,6 +10,26 @@ const POLL_MS = 7000;
 // instantly instead of a skeleton/spinner on every cold open — see
 // loadList()/CLAUDE.md's loading-UI notes.
 const ITEMS_CACHE_KEY = "ph_cache_items_v1";
+// GET /catalogue/suggestions scans the household's whole catalogue (~700+
+// rows), so it is NOT refetched on every 7s tick: polling it that way used up
+// D1's free-tier 5M daily row reads with a single screen left open for half a
+// day (1.77.4). Suggestions only move when the list changes (an add, a
+// purchase or an undo, by anyone — all visible in the /list snapshot this
+// poll already fetches) or when the date rolls over, so loadList refetches
+// them only when suggestionsKey(list) differs from the last successful fetch,
+// or that fetch is older than this.
+const SUGGESTIONS_MAX_AGE_MS = 15 * 60 * 1000;
+
+// What GET /catalogue/suggestions depends on that's visible in a /list
+// snapshot: which items exist, whether each is bought, and each item's
+// household-set repeat interval. Order-independent.
+export function suggestionsKey(list) {
+  if (!Array.isArray(list)) return "";
+  return list
+    .map((it) => `${it.id}:${it.bought ? 1 : 0}:${it.repeat_every_days ?? ""}`)
+    .sort()
+    .join(",");
+}
 
 // Owns the shopping list's server-mirrored state (catalogue, items,
 // suggestions, presence, the stale-item threshold) and the load/poll/cache
@@ -56,6 +76,10 @@ export function useShoppingList({ active, onSyncTick, onOffline }) {
   // queue that survived an app close.
   const [pendingWrites, setPendingWrites] = useState(() => queueLength());
 
+  // Last successful suggestions fetch: the list key it was made for and when.
+  // Reset on every tab activation so opening the tab always refetches.
+  const suggestionsFetched = useRef({ key: null, at: 0 });
+
   function refreshPendingWrites() {
     setPendingWrites(queueLength());
   }
@@ -73,7 +97,10 @@ export function useShoppingList({ active, onSyncTick, onOffline }) {
     }
   }
 
-  async function loadList() {
+  // `refreshSuggestions` forces the suggestions fetch for changes a /list
+  // snapshot can't show (a snooze/hide failing or being undone, a hidden item
+  // restored).
+  async function loadList({ refreshSuggestions = false } = {}) {
     // Replay any queued offline writes first, so the fetch below already
     // reflects them (the queued add is replayed → its real row comes back in
     // the snapshot, replacing our temp-id optimistic item). If the flush
@@ -96,10 +123,16 @@ export function useShoppingList({ active, onSyncTick, onOffline }) {
       return;
     }
     setItems(fetched);
-    try {
-      setSuggestedItems(await api("/catalogue/suggestions?include=upcoming"));
-    } catch {
-      setSuggestedItems([]);
+    const key = suggestionsKey(fetched);
+    const last = suggestionsFetched.current;
+    if (refreshSuggestions || key !== last.key || Date.now() - last.at >= SUGGESTIONS_MAX_AGE_MS) {
+      try {
+        setSuggestedItems(await api("/catalogue/suggestions?include=upcoming"));
+        suggestionsFetched.current = { key, at: Date.now() };
+      } catch {
+        // Leave the key unrecorded so the next tick tries again.
+        setSuggestedItems([]);
+      }
     }
     try {
       setPresentUsers(await api("/presence", { method: "POST" }));
@@ -116,6 +149,7 @@ export function useShoppingList({ active, onSyncTick, onOffline }) {
     // loadList too — the shopping list itself never appearing over one
     // unrelated catalogue hiccup. The loading spinner only waits on loadList,
     // the one that actually gates what's on screen.
+    suggestionsFetched.current = { key: null, at: 0 };
     loadCatalogue();
     loadList().finally(() => setLoading(false));
     const timer = setInterval(() => {
